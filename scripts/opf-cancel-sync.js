@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const { PrismaClient } = require("@prisma/client");
+const { deleteEvents } = require("./graph-delete-events");
 
 const FILE = path.join(__dirname, "..", "old", "opf", "opf-bak-cancelled.json");
 const commit = process.argv.includes("--commit");
@@ -18,7 +19,7 @@ async function main() {
   const byId = new Map(cancelled.map((c) => [c.id, c]));
   const rows = await prisma.booking.findMany({
     where: { description: { contains: "[OPF#" } },
-    select: { id: true, title: true, status: true, startTime: true, description: true, room: { select: { code: true } } },
+    select: { id: true, title: true, status: true, startTime: true, description: true, graphEventId: true, room: { select: { code: true, calendarEmail: true } } },
   });
   const hits = rows.filter((b) => byId.has(b.description.match(/\[OPF#([^@\]]+)@/)?.[1]));
   const todo = hits.filter((b) => b.status === "PENDING" || b.status === "APPROVED");
@@ -34,6 +35,8 @@ async function main() {
     data: { status: "CANCELLED" },
   });
   console.log("cancelled:", count);
+  const ev = await deleteEvents(prisma, todo);
+  console.log(`outlook events removed: ${ev.deleted}, failed: ${ev.failed}`);
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => prisma.$disconnect());

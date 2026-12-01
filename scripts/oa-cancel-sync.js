@@ -10,6 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { PrismaClient } = require("@prisma/client");
+const { deleteEvents } = require("./graph-delete-events");
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL || "system@example.com";
 const fileArg = process.argv.find((a) => a.startsWith("--file="));
@@ -35,11 +36,11 @@ async function main() {
     if (!room) { notFound++; continue; }
     const b = await prisma.booking.findFirst({
       where: { userId: owner.id, roomId: room.id, startTime: bkk(r.startTime), endTime: bkk(r.endTime), title: r.title, status: { in: ["PENDING", "APPROVED"] } },
-      select: { id: true, updatedAt: true, graphEventId: true },
+      select: { id: true, updatedAt: true, graphEventId: true, room: { select: { calendarEmail: true } } },
     });
     if (!b) { notFound++; continue; }
     const line = `${r.docno} ${r.room_code} ${r.startTime} "${r.title}" (old edit ${r.updatedAt}, here ${b.updatedAt.toISOString()})`;
-    if (bkk(r.updatedAt) > b.updatedAt) toCancel.push({ id: b.id, line, graph: !!b.graphEventId });
+    if (bkk(r.updatedAt) > b.updatedAt) toCancel.push({ id: b.id, line, graph: !!b.graphEventId, graphEventId: b.graphEventId, room: b.room });
     else kept.push(line);
   }
 
@@ -47,10 +48,12 @@ async function main() {
   console.log(`kept (changed here after the old cancel): ${kept.length}`);
   kept.forEach((l) => console.log("  = " + l));
   console.log(`to cancel: ${toCancel.length}`);
-  toCancel.forEach((c) => console.log(`  x ${c.line}${c.graph ? " [has Outlook event - remove by hand]" : ""}`));
+  toCancel.forEach((c) => console.log(`  x ${c.line}${c.graph ? " [has Outlook event - will be removed]" : ""}`));
   if (!commit) { console.log("\nDRY RUN - nothing written. Re-run with --commit to apply."); return; }
   const res = await prisma.booking.updateMany({ where: { id: { in: toCancel.map((c) => c.id) } }, data: { status: "CANCELLED" } });
   console.log(`cancelled: ${res.count}`);
+  const ev = await deleteEvents(prisma, toCancel);
+  console.log(`outlook events removed: ${ev.deleted}, failed: ${ev.failed}`);
 }
 
 main()

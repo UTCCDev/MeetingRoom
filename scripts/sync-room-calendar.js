@@ -2,12 +2,12 @@
 // to the room mailbox calendar, the same way approval does in the app.
 //   node scripts/sync-room-calendar.js                 -> dry run
 //   node scripts/sync-room-calendar.js --commit        -> create events, save graphEventId
-//   --rooms=M241501,M241502  limit to these room codes (default: สำนักอำนวยการ rooms)
+//   --rooms=M241501,M241502  limit to these room codes (default: every room that has a calendarEmail)
 // Needs DATABASE_URL and AZURE_AD_CLIENT_ID / AZURE_AD_CLIENT_SECRET / AZURE_AD_TENANT_ID.
 const { PrismaClient } = require("@prisma/client");
 
 const roomsArg = process.argv.find((a) => a.startsWith("--rooms="));
-const ROOMS = roomsArg ? roomsArg.slice(8).split(",") : ["M241501", "M241502", "M241503", "M241504", "M241601"];
+const ROOMS = roomsArg ? roomsArg.slice(8).split(",") : null;
 const commit = process.argv.includes("--commit");
 const prisma = new PrismaClient();
 
@@ -28,7 +28,7 @@ async function token() {
 
 async function main() {
   const rows = await prisma.booking.findMany({
-    where: { status: "APPROVED", graphEventId: null, endTime: { gt: new Date() }, room: { code: { in: ROOMS } } },
+    where: { status: "APPROVED", graphEventId: null, endTime: { gt: new Date() }, room: ROOMS ? { code: { in: ROOMS } } : { calendarEmail: { not: null } } },
     include: { room: true, user: { select: { name: true, email: true } }, department: { select: { name: true } } },
     orderBy: { startTime: "asc" },
   });
