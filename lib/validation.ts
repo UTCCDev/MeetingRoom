@@ -92,9 +92,12 @@ export function canView(
   return booking.userId === user.id || booking.bookedForId === user.id || canDecide(user, booking.room);
 }
 
-/** Booker or beneficiary may cancel. */
-export function canCancel(userId: string, booking: { userId: string; bookedForId: string | null }): boolean {
-  return booking.userId === userId || booking.bookedForId === userId;
+/** Booker, beneficiary, or anyone who may decide the room's bookings (e.g. to clear legacy imports). */
+export function canCancel(
+  user: Actor,
+  booking: { userId: string; bookedForId: string | null; room: RoomRule }
+): boolean {
+  return canView(user, booking);
 }
 
 /** Booking for yourself is stored as no beneficiary. */

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadActor } from "@/lib/actor";
+import { canCancel } from "@/lib/validation";
 
 const PERSON = { select: { id: true, name: true, email: true, department: { select: { name: true } } } } as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,7 +36,12 @@ export async function GET(request: NextRequest) {
     const bookings = await prisma.booking.findMany({
       where: { ...roomScope, startTime: { gte: from, lt: to } },
       include: {
-        room: { select: { id: true, code: true, name: true, description: true, capacity: true } },
+        room: {
+          select: {
+            id: true, code: true, name: true, description: true, capacity: true,
+            roomAdminId: true, requiresPresidentApproval: true, approvers: { select: { id: true } },
+          },
+        },
         user: PERSON,
         bookedFor: PERSON,
         approvedBy: { select: { name: true } },
@@ -45,7 +51,18 @@ export async function GET(request: NextRequest) {
       take: MAX_ROWS,
     });
 
-    return NextResponse.json({ bookings, truncated: bookings.length === MAX_ROWS });
+    // cancellable: this admin may cancel it now (live and not yet finished); room rule fields stay server-side.
+    const now = new Date();
+    const rows = bookings.map(({ room: { roomAdminId, requiresPresidentApproval, approvers, ...room }, ...b }) => ({
+      ...b,
+      room,
+      cancellable:
+        (b.status === "PENDING" || b.status === "APPROVED") &&
+        b.endTime > now &&
+        canCancel(actor, { ...b, room: { roomAdminId, requiresPresidentApproval, approvers } }),
+    }));
+
+    return NextResponse.json({ bookings: rows, truncated: bookings.length === MAX_ROWS });
   } catch (error) {
     console.error("Error loading booking history:", error);
     return NextResponse.json({ error: "โหลดประวัติการจองไม่สำเร็จ" }, { status: 500 });

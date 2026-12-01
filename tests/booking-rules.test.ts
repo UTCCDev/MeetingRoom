@@ -105,10 +105,15 @@ describe("canView / canCancel", () => {
   it("stranger cannot view", () => {
     expect(canView(actor({ id: "x" }), booking)).toBe(false);
   });
-  it("booker and beneficiary can cancel, admin cannot", () => {
-    expect(canCancel("booker", booking)).toBe(true);
-    expect(canCancel("ben", booking)).toBe(true);
-    expect(canCancel("admin1", booking)).toBe(false);
+  it("booker, beneficiary and deciding admin can cancel", () => {
+    expect(canCancel(actor({ id: "booker" }), booking)).toBe(true);
+    expect(canCancel(actor({ id: "ben" }), booking)).toBe(true);
+    expect(canCancel(actor({ id: "admin1", role: "ROOM_ADMIN" }), booking)).toBe(true);
+    expect(canCancel(actor({ id: "s", role: "SYSTEM_ADMIN" }), booking)).toBe(true);
+  });
+  it("stranger and other room's admin cannot cancel", () => {
+    expect(canCancel(actor({ id: "x" }), booking)).toBe(false);
+    expect(canCancel(actor({ id: "other", role: "ROOM_ADMIN" }), booking)).toBe(false);
   });
 });
 

@@ -130,7 +130,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   }
 }
 
-// DELETE cancel a booking (booker or beneficiary; pending or approved, not yet finished)
+// DELETE cancel a booking (booker, beneficiary or the room's approver; pending or approved, not yet finished)
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
   try {
     const { id } = await params;
@@ -139,16 +139,18 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
 
     const booking = await prisma.booking.findUnique({
       where: { id },
-      include: { room: { select: { calendarEmail: true } } },
+      include: {
+        room: { select: { calendarEmail: true, roomAdminId: true, requiresPresidentApproval: true, approvers: { select: { id: true } } } },
+      },
     });
 
     if (!booking) {
       return NextResponse.json({ error: "ไม่พบการจองนี้" }, { status: 404 });
     }
 
-    if (!canCancel(actor.id, booking)) {
+    if (!canCancel(actor, booking)) {
       return NextResponse.json(
-        { error: "ยกเลิกได้เฉพาะผู้จอง หรือผู้ที่ถูกจองให้เท่านั้น" },
+        { error: "ยกเลิกได้เฉพาะผู้จอง ผู้ที่ถูกจองให้ หรือผู้ดูแลห้องเท่านั้น" },
         { status: 403 }
       );
     }

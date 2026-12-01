@@ -74,8 +74,13 @@ describe("GET/DELETE /api/bookings/[id]", () => {
     expect((await DELETE({} as any, ctx)).status).toBe(200);
     expect(prisma.booking.updateMany.mock.calls[0][0].data).toEqual({ status: "CANCELLED" });
   });
-  it("room admin cannot cancel someone's booking", async () => {
+  it("room admin can cancel someone's booking in their room", async () => {
     as("admin1");
+    expect((await DELETE({} as any, ctx)).status).toBe(200);
+  });
+  it("admin of another room cannot cancel", async () => {
+    as("admin1");
+    prisma.booking.findUnique.mockResolvedValue(booking({ room: { roomAdminId: "other", requiresPresidentApproval: false, calendarEmail: null } }));
     expect((await DELETE({} as any, ctx)).status).toBe(403);
   });
 });

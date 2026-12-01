@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import AppHeader from "@/app/components/AppHeader";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
+import { useToast } from "@/app/components/Toast";
 import Dropdown from "@/app/components/Dropdown";
 import DatePicker from "@/app/components/DatePicker";
 import { SkeletonCards } from "@/app/components/Skeleton";
@@ -28,6 +30,7 @@ interface Booking {
   bookedFor?: Person | null;
   approvedBy?: { name: string } | null;
   department?: { name: string } | null;
+  cancellable?: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -54,6 +57,26 @@ export default function BookingHistoryPage() {
   const [roomFilter, setRoomFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [query, setQuery] = useState("");
+  const [pendingCancel, setPendingCancel] = useState<Booking | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const toast = useToast();
+
+  const confirmCancel = async () => {
+    if (!pendingCancel) return;
+    setIsCancelling(true);
+    try {
+      const res = await fetch(`/api/bookings/${pendingCancel.id}/cancel`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "ไม่สามารถยกเลิกการจองได้");
+      setBookings((bs) => bs.map((b) => (b.id === pendingCancel.id ? { ...b, status: "CANCELLED", cancellable: false } : b)));
+      toast("ยกเลิกการจองแล้ว", { type: "success" });
+      setPendingCancel(null);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "ไม่สามารถยกเลิกการจองได้", { type: "error" });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -99,7 +122,7 @@ export default function BookingHistoryPage() {
         (!roomFilter || b.room.id === roomFilter) &&
         (!statusFilter || b.status === statusFilter) &&
         (!q ||
-          [b.title, b.user.name, b.user.email, b.bookedFor?.name, b.department?.name, b.user.department?.name]
+          [b.title, b.description, b.user.name, b.user.email, b.bookedFor?.name, b.department?.name, b.user.department?.name]
             .filter(Boolean)
             .some((s) => s!.toLowerCase().includes(q)))
     );
@@ -162,7 +185,7 @@ export default function BookingHistoryPage() {
               className="input-field"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="หัวข้อ, ชื่อผู้จอง, หน่วยงาน"
+              placeholder="หัวข้อ, ชื่อผู้จอง, หน่วยงาน, หมายเหตุ"
             />
           </div>
           {filtered && (
@@ -254,6 +277,18 @@ export default function BookingHistoryPage() {
                   {b.status === "REJECTED" && b.rejectionReason && (
                     <p className="mt-2 text-body-small text-on-error-container">เหตุผล: {b.rejectionReason}</p>
                   )}
+                  {b.description && (
+                    <p className="mt-2 text-body-small text-ink-muted whitespace-pre-line break-words">
+                      <span className="text-ink-subtle">หมายเหตุ: </span>
+                      {b.description}
+                    </p>
+                  )}
+                  {b.cancellable && (
+                    <button type="button" onClick={() => setPendingCancel(b)} className="btn-outline-error btn--s mt-3">
+                      <span className="icon icon--20" aria-hidden="true">event_busy</span>
+                      ยกเลิกการจอง
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -269,6 +304,25 @@ export default function BookingHistoryPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!pendingCancel}
+        title="ยืนยันการยกเลิกการจอง"
+        confirmLabel="ยกเลิกการจอง"
+        cancelLabel="ไม่ยกเลิก"
+        tone="danger"
+        busy={isCancelling}
+        onConfirm={confirmCancel}
+        onCancel={() => setPendingCancel(null)}
+      >
+        {pendingCancel && (
+          <>
+            ต้องการยกเลิก <span className="font-medium text-ink">"{pendingCancel.title}"</span>
+            <br />
+            {formatRange(pendingCancel.startTime, pendingCancel.endTime)} ของ {personText(pendingCancel.user)} ใช่หรือไม่?
+          </>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }
