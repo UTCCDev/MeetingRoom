@@ -228,18 +228,16 @@ export default function AppHeader({
         </nav>
 
         <div className="mt-auto px-3 pb-3 pt-2">
-          {/* User manual (PDF). TODO: link the file once it exists. */}
-          <button
-            type="button"
+          {/* User manual: shows only the tasks for the signed-in role. */}
+          <Link
+            href="/manual"
+            onClick={() => setMenuOpen(false)}
+            aria-current={isActive("/manual") ? "page" : undefined}
             className="group w-full flex items-center gap-3 px-4 min-h-11 rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors"
           >
             <span className="icon icon--24 text-white/70 group-hover:text-white" aria-hidden="true">menu_book</span>
             <span className="text-title-medium font-light">คู่มือการใช้งาน</span>
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-label-medium text-white/80 group-hover:bg-white/20">
-              <span className="icon icon--20" aria-hidden="true">download</span>
-              PDF
-            </span>
-          </button>
+          </Link>
           {user ? (
             <div className="mt-2 rounded-md bg-white/10 p-2.5 shadow-md">
               <div className="flex items-center gap-3 px-1 pb-2 border-b border-white/10">

@@ -107,7 +107,8 @@ export default function RoomDetailPage() {
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [attendees, setAttendees] = useState("1");
+  // Empty on purpose: bookers must type the real head count, not accept a default.
+  const [attendees, setAttendees] = useState("");
   const [bookedFor, setBookedFor] = useState<PickedUser | null>(null);
   const [departmentId, setDepartmentId] = useState("");
   const [myDepartmentId, setMyDepartmentId] = useState("");
@@ -708,7 +709,7 @@ export default function RoomDetailPage() {
                 >
                   <span className="icon icon--24" aria-hidden="true">login</span>
                   เข้าสู่ระบบเพื่อจอง
-                </Link>
+                </Link>โระเบบ
               </div>
             ) : bookingBlock ? (
               <div className="text-center py-6">
@@ -762,10 +763,7 @@ export default function RoomDetailPage() {
                   aria-describedby="booking-title-error"
                 />
                 <FieldError id="booking-title-error" message={fieldErrors.title} />
-                <div className="text-body-small text-ink-muted">
-                  ตั้งชื่อการจองให้ชัดเจนเพื่อให้ผู้ดูแลห้องทราบว่าการจองนี้เกี่ยวกับอะไร เช่นประชุมอนุมัติแผนงาน, ประชุมอนุกรรมการ ไม่ควรตั้งชื่อที่ไม่ชัดเจน เช่น ประชุมกับพี่นัท, คุยงาน เป็นต้น                </div>
               </div>
-
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <label htmlFor="booking-department" className="field-label !mb-0">
@@ -774,13 +772,14 @@ export default function RoomDetailPage() {
                   <FieldHelp title="จองสำหรับหน่วยงาน">
                     <div>
                       <p className="text-title-small text-ink">จองใช้เอง</p>
-                      <p className="text-ink-muted">เลือกหน่วยงานของคุณเอง</p>
+                      <p className="text-ink-muted">ไม่ต้องเปลี่ยน ระบบเลือกหน่วยงานของคุณไว้ให้แล้ว</p>
+                      <p className="text-body-small text-ink-subtle mt-1">หน่วยงานของคุณไม่ถูกต้อง ติดต่อ โทร. 6277</p>
                     </div>
                     <div>
-                      <p className="text-title-small text-ink">จองแทนผู้อื่น</p>
+                      <p className="text-title-small text-ink">จองให้หน่วยงานอื่น</p>
                       <ol className="list-decimal pl-5 text-ink-muted">
-                        <li>เลือกหน่วยงานของผู้ที่จะใช้ห้อง</li>
-                        <li>ระบบจะแสดงช่อง “ผู้ประสานงาน” ให้เลือกชื่อผู้ประสานงานของหน่วยงานนั้น</li>
+                        <li>เปลี่ยนเป็นหน่วยงานที่จะใช้ห้อง</li>
+                        <li>ช่อง “ผู้ประสานงาน” จะปรากฏขึ้น เลือกคนในหน่วยงานนั้นที่ดูแลการประชุม</li>
                       </ol>
                     </div>
                   </FieldHelp>
@@ -835,6 +834,8 @@ export default function RoomDetailPage() {
                   inputMode="numeric"
                   pattern="[0-9]*"
                   autoComplete="off"
+                  placeholder="กรอกจำนวนคน"
+                  required
                   value={attendees}
                   onChange={(e) => {
                     // Digits only: blocks "-3", "1.5" and "1e3" at the source.

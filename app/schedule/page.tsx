@@ -160,7 +160,11 @@ export default function SchedulePage() {
             <span className="icon icon--20 icon--filled">calendar_view_day</span>
           </span>
           <h1 className="text-title-large text-primary">สรุปการใช้ห้อง</h1>
-          <Link href="/" className="btn-secondary btn--s ml-auto">
+          <Link href="/manual#schedule" className="btn-secondary btn--s ml-auto">
+            <span className="icon icon--20" aria-hidden="true">menu_book</span>
+            <span className="hidden sm:inline">คู่มือ</span>
+          </Link>
+          <Link href="/" className="btn-secondary btn--s">
             <span className="icon icon--20" aria-hidden="true">home</span>
             หน้าแรก
           </Link>
