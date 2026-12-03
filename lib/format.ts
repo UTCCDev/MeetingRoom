@@ -69,6 +69,9 @@ export function todayKey(): string {
   return toDateKey(new Date());
 }
 
+/** Last bookable day: 31 Dec 2028 (พ.ศ. 2571). */
+export const BOOKING_MAX_DATE = "2028-12-31";
+
 /** Adds days to a "YYYY-MM-DD" key. */
 export function addDays(dateKey: string, days: number): string {
   const d = new Date(`${dateKey}T00:00:00Z`);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BOOKING_MAX_DATE } from "@/lib/format";
 
 
 export const PASSWORD_MIN_LENGTH = 8;
@@ -125,7 +126,8 @@ export const bangkokDate = z
     return d;
   });
 
-const MAX_ADVANCE_MS = 366 * 24 * 60 * 60 * 1000;
+// Bookings may start up to the end of 31 Dec 2028 (พ.ศ. 2571), Bangkok time.
+const MAX_START = new Date(`${BOOKING_MAX_DATE}T00:00:00+07:00`).getTime() + 24 * 60 * 60 * 1000;
 
 export const createBookingSchema = z
   .object({
@@ -153,8 +155,8 @@ export const createBookingSchema = z
     message: "ไม่สามารถจองย้อนหลังได้",
     path: ["startTime"],
   })
-  .refine((d) => d.startTime.getTime() - Date.now() < MAX_ADVANCE_MS, {
-    message: "จองล่วงหน้าได้ไม่เกิน 1 ปี",
+  .refine((d) => d.startTime.getTime() < MAX_START, {
+    message: "จองล่วงหน้าได้ถึงสิ้นปี พ.ศ. 2571 เท่านั้น",
     path: ["startTime"],
   });
 

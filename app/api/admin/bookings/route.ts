@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadActor } from "@/lib/actor";
+import { BOOKING_MAX_DATE } from "@/lib/format";
 import { canCancel } from "@/lib/validation";
 
 const PERSON = { select: { id: true, name: true, email: true, department: { select: { name: true } } } } as const;
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00+07:00`) : null);
     const from = day(params.get("from")) ?? new Date(Date.now() - 90 * DAY_MS);
     const toDay = day(params.get("to"));
-    const to = toDay ? new Date(toDay.getTime() + DAY_MS) : new Date(Date.now() + 366 * DAY_MS);
+    const to = toDay ? new Date(toDay.getTime() + DAY_MS) : new Date(new Date(`${BOOKING_MAX_DATE}T00:00:00+07:00`).getTime() + DAY_MS);
 
     const roomScope =
       actor.role === "SYSTEM_ADMIN"

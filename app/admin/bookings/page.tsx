@@ -152,7 +152,7 @@ export default function BookingHistoryPage() {
           </div>
           <div className="w-full sm:w-44">
             <label htmlFor="filter-to" className="field-label">ถึงวันที่</label>
-            <DatePicker id="filter-to" value={to} onChange={setTo} min={from || undefined} placeholder="ล่วงหน้า 1 ปี" clearable />
+            <DatePicker id="filter-to" value={to} onChange={setTo} min={from || undefined} placeholder="จนสิ้นปี พ.ศ. 2571" clearable />
           </div>
           <div className="w-full sm:w-auto sm:min-w-[260px]">
             <label htmlFor="filter-room" className="field-label">ห้อง</label>

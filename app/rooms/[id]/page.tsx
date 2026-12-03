@@ -19,6 +19,7 @@ import {
   addMinutes,
   amenityList,
   bangkokISO,
+  BOOKING_MAX_DATE,
   formatDate,
   formatPricePerHour,
   formatRange,
@@ -65,7 +66,7 @@ const AMENITY_LABELS: Record<string, string> = {
 };
 
 const END_SLOTS = [...TIME_SLOTS.slice(1), "22:00"];
-const MAX_DATE = addDays(todayKey(), 365);
+const MAX_DATE = BOOKING_MAX_DATE;
 
 /** "2 ชม.", "1 ชม. 30 นาที", "30 นาที" between two "HH:MM" times. */
 function durationLabel(from: string, to: string): string {
@@ -323,7 +324,7 @@ export default function RoomDetailPage() {
     const attendeesMsg = attendeesError(attendees, true);
     if (attendeesMsg) errors.attendees = attendeesMsg;
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.date = "กรุณาเลือกวันที่";
-    else if (date < todayKey() || date > MAX_DATE) errors.date = "เลือกได้ตั้งแต่วันนี้ถึง 1 ปีข้างหน้า";
+    else if (date < todayKey() || date > MAX_DATE) errors.date = "เลือกได้ตั้งแต่วันนี้ถึงสิ้นปี พ.ศ. 2571";
     if (!startTime) errors.startTime = "กรุณาเลือกเวลาเริ่มต้น";
     if (!endTime) errors.endTime = "กรุณาเลือกเวลาสิ้นสุด";
     if (startTime && endTime && endTime <= startTime) {
