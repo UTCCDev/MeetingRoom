@@ -1,3 +1,6 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { Actor, Role } from "@/lib/validation";
 
@@ -17,4 +20,12 @@ export async function loadActor(session: { user?: { id?: string } | null } | nul
     autoApproveBooking: user.autoApproveBooking,
     departmentId: user.departmentId,
   };
+}
+
+/** 401/403 response unless the signed-in user is an active SYSTEM_ADMIN; null when allowed. */
+export async function requireSystemAdmin(): Promise<NextResponse | null> {
+  const actor = await loadActor(await getServerSession(authOptions));
+  if (!actor) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  if (actor.role !== "SYSTEM_ADMIN") return NextResponse.json({ error: "ไม่มีสิทธิ์" }, { status: 403 });
+  return null;
 }

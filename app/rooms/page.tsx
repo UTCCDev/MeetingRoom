@@ -37,6 +37,7 @@ const TYPE_FILTERS: { value: RoomType | ""; label: string }[] = [
   { value: "MEETING", label: "ห้องประชุม" },
   { value: "EVENT", label: "ห้องจัดงาน" },
   { value: "SEMINAR", label: "ห้องสัมมนา" },
+  { value: "CLASSROOM", label: "ห้องเรียน" },
 ];
 
 /** "09:00–10:00, 14:00–15:00" booked ranges for a room on the given day, earliest first. */
@@ -57,6 +58,21 @@ export default function RoomsPage() {
   const [date, setDate] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  // Class periods / exam days / repair closures for the chosen date (not bookings).
+  type Block = { startTime: string; endTime: string; kind: "class" | "exam" | "closure" | "closed"; label: string };
+  const [blocks, setBlocks] = useState<Record<string, Block[]>>({});
+
+  // Cards show the chosen day, or today when no date filter is set.
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/rooms/blocks?date=${date || todayKey()}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((b) => live && setBlocks(b))
+      .catch(() => live && setBlocks({}));
+    return () => {
+      live = false;
+    };
+  }, [date]);
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
   const minSeats = Math.max(parseInt(minCapacity, 10) || 0, 0);
@@ -82,14 +98,14 @@ export default function RoomsPage() {
 
         const isFree =
           !window_ ||
-          !room.bookings.some(
+          ![...room.bookings, ...(blocks[room.id] ?? [])].some(
             (b) => new Date(b.startTime) < window_.end && new Date(b.endTime) > window_.start
           );
 
         return matchesSearch && matchesCapacity && matchesType && isFree;
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rooms, normalizedSearch, minSeats, roomType, date, startTime, endTime]
+    [rooms, blocks, normalizedSearch, minSeats, roomType, date, startTime, endTime]
   );
   const paged = usePagination(filteredRooms, 12, `${searchTerm}|${minCapacity}|${roomType}|${date}|${startTime}|${endTime}`);
 
@@ -319,6 +335,9 @@ export default function RoomsPage() {
           <div ref={paged.listRef} className="scroll-mt-24">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-4 gap-5">
               {paged.pageItems.map((room) => {
+                const dayBlocks = blocks[room.id] ?? [];
+                const fullDay = dayBlocks.find((b) => b.kind !== "class");
+                const classRanges = dayBookingRanges(dayBlocks.filter((b) => b.kind === "class").map((b) => ({ ...b, status: "CLASS" })), date || todayKey());
                 const busyRanges = dayBookingRanges(room.bookings, date || todayKey());
                 return (
                 <Link
@@ -356,12 +375,24 @@ export default function RoomsPage() {
                     {/* What's already booked that day, so users can see at a glance when the room is actually free. */}
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4 text-body-medium">
                       <span className="icon icon--20 text-ink-subtle" aria-hidden="true">schedule</span>
-                      {busyRanges.length === 0 ? (
+                      {fullDay ? (
+                        <span className="badge-booked">{fullDay.label}</span>
+                      ) : busyRanges.length === 0 && classRanges.length === 0 ? (
                         <span className="badge-available">ว่างทั้งวัน</span>
                       ) : (
                         <>
-                          <span className="text-ink-subtle">มีจอง:</span>
-                          <span className="font-medium text-ink tabular-nums">{busyRanges.join(", ")}</span>
+                          {classRanges.length > 0 && (
+                            <>
+                              <span className="text-ink-subtle">มีเรียน:</span>
+                              <span className="font-medium text-ink tabular-nums">{classRanges.join(", ")}</span>
+                            </>
+                          )}
+                          {busyRanges.length > 0 && (
+                            <>
+                              <span className="text-ink-subtle">มีจอง:</span>
+                              <span className="font-medium text-ink tabular-nums">{busyRanges.join(", ")}</span>
+                            </>
+                          )}
                         </>
                       )}
                     </p>

@@ -22,6 +22,7 @@ interface Room {
   amenities?: string | string[];
   photos?: unknown;
   status?: boolean;
+  bookable?: boolean;
 }
 
 export default function MyRoomsPage() {
@@ -66,6 +67,25 @@ export default function MyRoomsPage() {
       setError("ไม่สามารถโหลดห้องของคุณได้");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // status = room shown at all; bookable = shown but booking closed.
+  const toggleFlag = async (room: Room, field: "status" | "bookable") => {
+    const next = !(room[field] ?? true);
+    try {
+      const response = await fetch(`/api/rooms/${room.id}/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [field]: next }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "เปลี่ยนสถานะไม่สำเร็จ");
+      setRooms((rs) => rs.map((r) => (r.id === room.id ? { ...r, [field]: next } : r)));
+      const label = field === "status" ? (next ? "เปิดใช้งาน" : "ปิดใช้งาน") : next ? "เปิดรับจอง" : "ปิดรับจอง";
+      toast(`${label} "${room.name}" แล้ว`, { type: "success" });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "เปลี่ยนสถานะไม่สำเร็จ", { type: "error" });
     }
   };
 
@@ -322,7 +342,23 @@ export default function MyRoomsPage() {
                     )}
 
                     </div>
-                    <div className="card__footer px-4 sm:px-6 py-3">
+                    <div className="px-4 sm:px-6 pb-4 space-y-2 border-t border-line pt-4">
+                      <label className="switch">
+                        <input type="checkbox" role="switch" checked={room.status !== false} onChange={() => toggleFlag(room, "status")} />
+                        เปิดใช้งานห้อง
+                      </label>
+                      <label className="switch">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={room.bookable !== false}
+                          disabled={room.status === false}
+                          onChange={() => toggleFlag(room, "bookable")}
+                        />
+                        เปิดรับจอง
+                      </label>
+                    </div>
+                    <div className="card__footer px-4 sm:px-6 py-3 flex gap-2 flex-wrap">
                       <button
                         onClick={() => handleEditRoom(room)}
                         className="btn-tonal btn--s"
@@ -330,6 +366,10 @@ export default function MyRoomsPage() {
                         <span className="icon icon--20" aria-hidden="true">edit</span>
                         แก้ไขห้อง
                       </button>
+                      <a href={`/admin/room-closures/${room.id}`} className="btn-text btn--s">
+                        <span className="icon icon--20" aria-hidden="true">build</span>
+                        ปิดซ่อม
+                      </a>
                     </div>
                   </>
                 )}

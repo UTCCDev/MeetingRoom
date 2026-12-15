@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
     }
 
-    const { approverIds, calendarEmail, requiresPresidentApproval, autoApprove, roomType, roomNumber, code, name, description, capacity, pricePerHour, image, amenities, photos, roomAdminId, status } = parsed.data;
+    const { approverIds, calendarEmail, requiresPresidentApproval, autoApprove, roomType, roomNumber, code, name, description, capacity, pricePerHour, image, amenities, photos, roomAdminId, status, bookable, registrarRoomCode } = parsed.data;
 
     const codeError = roomCodeMismatch(code, roomType ?? "MEETING");
     if (codeError) {
@@ -105,6 +105,8 @@ export async function POST(request: NextRequest) {
     const room = await prisma.room.create({
       data: {
         calendarEmail: calendarEmail ?? null,
+        registrarRoomCode: registrarRoomCode ?? null,
+        ...(bookable !== undefined && { bookable }),
         requiresPresidentApproval: requiresPresidentApproval ?? defaultRequiresPresidentApproval({ name, code }),
         autoApprove: autoApprove ?? false,
         roomType: roomType ?? undefined,

@@ -98,3 +98,62 @@ export const sendApprovalRequest = async (
 
   await transporter.sendMail({ from: process.env.EMAIL_FROM, to, subject, html: message });
 };
+
+/** Tells a room admin that newly synced class periods clash with existing bookings. */
+export const sendClassConflictNotice = async (
+  to: string[],
+  items: { title: string; startTime: string; courseCode: string; section: number }[]
+) => {
+  const base = (process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
+  const rows = items
+    .map((i) => {
+      const t = new Date(i.startTime);
+      return `<li>${escapeHtml(i.title)} — ${formatDate(t)} ${formatTime(t)} น. (ชนกับ ${escapeHtml(i.courseCode)} sec ${i.section})</li>`;
+    })
+    .join("");
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: `มีการจองห้องเรียนชนกับตารางเรียนใหม่ ${items.length} รายการ`,
+    html: `<h2>ตารางเรียนจากทะเบียนชนกับการจองที่มีอยู่</h2><ul>${rows}</ul>
+      <p>กรุณาย้ายห้องหรือยกเลิกการจองที่ <a href="${base}/admin/my-rooms">ห้องของฉัน</a></p>`,
+  });
+};
+
+/** Tells the booker their booking was moved to another room (e.g. the old room is under repair). */
+export const sendBookingMoved = async (
+  to: string[],
+  title: string,
+  fromRoom: string,
+  toRoom: string,
+  startTime: Date,
+  pending: boolean
+) => {
+  if (!to.length) return;
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: `การจอง "${title}" ถูกย้ายไป ${toRoom}`,
+    html: `<h2>การจองของคุณถูกย้ายห้อง</h2>
+      <p>หัวข้อ: ${escapeHtml(title)}</p>
+      <p>เวลา: ${formatDate(startTime)} ${formatTime(startTime)} น.</p>
+      <p>จาก: ${escapeHtml(fromRoom)} → <strong>${escapeHtml(toRoom)}</strong></p>
+      ${pending ? "<p>ห้องใหม่ต้องรอผู้ดูแลห้องอนุมัติอีกครั้ง</p>" : ""}`,
+  });
+};
+
+/** Tells the booker their booking was cancelled because the room is closed for repair. */
+export const sendBookingCancelledForRepair = async (to: string[], title: string, roomName: string, startTime: Date, reason: string) => {
+  if (!to.length) return;
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: `การจอง "${title}" ถูกยกเลิก เนื่องจากห้องปิดปรับปรุง`,
+    html: `<h2>การจองของคุณถูกยกเลิก</h2>
+      <p>หัวข้อ: ${escapeHtml(title)}</p>
+      <p>ห้อง: ${escapeHtml(roomName)}</p>
+      <p>เวลา: ${formatDate(startTime)} ${formatTime(startTime)} น.</p>
+      <p>เหตุผล: ห้องปิดปรับปรุง — ${escapeHtml(reason)}</p>
+      <p>กรุณาจองห้องอื่นแทน</p>`,
+  });
+};

@@ -8,3 +8,11 @@ describe("defaultRequiresPresidentApproval", () => {
   it("floor 08 of another building", () => expect(defaultRequiresPresidentApproval({ name: "x", code: "M230801" })).toBe(false));
   it("no code", () => expect(defaultRequiresPresidentApproval({ name: "x", code: null })).toBe(false));
 });
+
+import { buildRoomCode, ROOM_CODE_PATTERN, ROOM_TYPE_LABELS } from "@/lib/room-code";
+
+describe("classroom type C", () => {
+  it("builds C code", () => expect(buildRoomCode("CLASSROOM" as any, "21", "4", "1")).toBe("C210401"));
+  it("pattern accepts C", () => expect(ROOM_CODE_PATTERN.test("C070008")).toBe(true));
+  it("label", () => expect((ROOM_TYPE_LABELS as any).CLASSROOM).toBe("ห้องเรียน (C)"));
+});

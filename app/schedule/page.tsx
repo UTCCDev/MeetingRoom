@@ -308,7 +308,7 @@ export default function SchedulePage() {
                                   </div>
                                   <p className="text-body-small text-ink-muted flex items-center gap-1">
                                     <span className="icon icon--20" aria-hidden="true">person</span>
-                                    ผู้จอง: {b.user?.name ?? "-"}
+                                    {b.status === "CLASS" ? "ผู้สอน" : "ผู้จอง"}: {b.user?.name ?? "-"}
                                     {b.department?.name && <> · {b.department.name}</>}
                                   </p>
                                   {b.bookedFor && (

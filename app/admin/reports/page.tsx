@@ -18,6 +18,8 @@ interface Row {
   bookings: number;
   minutes: number;
   attendees: number;
+  /** "class" rows are registrar class periods (departmentName = faculty). */
+  source?: "booking" | "class";
 }
 
 type View = "room" | "department";
@@ -42,14 +44,17 @@ const csvCell = (v: string | number) => {
   return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
 };
 
+const deptKey = (r: Row) => (r.source === "class" ? `class:${r.departmentName}` : r.departmentId ?? "");
+const deptLabel = (r: Row) => (r.source === "class" ? `คาบเรียน · ${r.departmentName}` : r.departmentName);
+
 function buildGroups(rows: Row[], view: View): Group[] {
   const map = new Map<string, Group>();
   for (const r of rows) {
     const byRoom = view === "room";
-    const key = byRoom ? r.roomId : r.departmentId ?? "";
+    const key = byRoom ? r.roomId : deptKey(r);
     const group = map.get(key) ?? {
       key,
-      title: byRoom ? roomText(r) : r.departmentName,
+      title: byRoom ? roomText(r) : deptLabel(r),
       subtitle: byRoom ? roomLocation(r.roomDescription) : undefined,
       bookings: 0,
       minutes: 0,
@@ -58,8 +63,8 @@ function buildGroups(rows: Row[], view: View): Group[] {
     group.bookings += r.bookings;
     group.minutes += r.minutes;
     group.items.push({
-      key: byRoom ? r.departmentId ?? "" : r.roomId,
-      label: byRoom ? r.departmentName : roomText(r),
+      key: byRoom ? deptKey(r) : r.roomId,
+      label: byRoom ? deptLabel(r) : roomText(r),
       hint: byRoom ? undefined : roomLocation(r.roomDescription),
       bookings: r.bookings,
       minutes: r.minutes,
@@ -120,20 +125,23 @@ export default function UsageReportPage() {
   const groups = useMemo(() => buildGroups(rows, view), [rows, view]);
   const totals = useMemo(
     () => ({
-      bookings: rows.reduce((n, r) => n + r.bookings, 0),
+      bookings: rows.filter((r) => r.source !== "class").reduce((n, r) => n + r.bookings, 0),
+      bookingMinutes: rows.filter((r) => r.source !== "class").reduce((n, r) => n + r.minutes, 0),
+      classes: rows.filter((r) => r.source === "class").reduce((n, r) => n + r.bookings, 0),
+      classMinutes: rows.filter((r) => r.source === "class").reduce((n, r) => n + r.minutes, 0),
       minutes: rows.reduce((n, r) => n + r.minutes, 0),
       rooms: new Set(rows.map((r) => r.roomId)).size,
-      departments: new Set(rows.map((r) => r.departmentId ?? "")).size,
+      departments: new Set(rows.filter((r) => r.source !== "class").map((r) => r.departmentId ?? "")).size,
     }),
     [rows]
   );
 
   const exportCsv = () => {
-    const head = ["ห้อง", "สถานที่", "หน่วยงาน", "จำนวนครั้ง", "ชั่วโมงรวม", "ผู้เข้าร่วมรวม"];
+    const head = ["ห้อง", "สถานที่", "ประเภท", "หน่วยงาน/คณะ", "จำนวนครั้ง", "ชั่วโมงรวม", "ผู้เข้าร่วมรวม"];
     const lines = [...rows]
       .sort((a, b) => roomText(a).localeCompare(roomText(b), "th") || b.minutes - a.minutes)
       .map((r) =>
-        [roomText(r), roomLocation(r.roomDescription), r.departmentName, r.bookings, (r.minutes / 60).toFixed(2), r.attendees]
+        [roomText(r), roomLocation(r.roomDescription), r.source === "class" ? "คาบเรียน" : "การจอง", r.departmentName, r.bookings, (r.minutes / 60).toFixed(2), r.attendees]
           .map(csvCell)
           .join(",")
       );
@@ -147,7 +155,8 @@ export default function UsageReportPage() {
   };
 
   const summary = [
-    { icon: "event_available", label: "การจองที่อนุมัติ", value: totals.bookings.toLocaleString("th-TH") },
+    { icon: "event_available", label: "การจองที่อนุมัติ", value: `${totals.bookings.toLocaleString("th-TH")} ครั้ง · ${hoursText(totals.bookingMinutes)} ชม.` },
+    { icon: "school", label: "คาบเรียน", value: `${totals.classes.toLocaleString("th-TH")} คาบ · ${hoursText(totals.classMinutes)} ชม.` },
     { icon: "schedule", label: "ชั่วโมงใช้งานรวม", value: hoursText(totals.minutes) },
     { icon: "meeting_room", label: "ห้องที่ถูกใช้", value: totals.rooms.toLocaleString("th-TH") },
     { icon: "apartment", label: "หน่วยงานที่ใช้", value: totals.departments.toLocaleString("th-TH") },
@@ -191,7 +200,7 @@ export default function UsageReportPage() {
           </div>
         )}
 
-        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <dl className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
           {summary.map((s) => (
             <div key={s.label} className="card flex items-center gap-3">
               <span className="icon-tile bg-primary-container text-on-primary-container" aria-hidden="true">

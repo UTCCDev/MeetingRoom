@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkRoomRules } from "@/lib/academic-calendar";
+import { loadRuleContext } from "@/lib/academic-data";
 import { loadActor } from "@/lib/actor";
 import { onBookingApproved } from "@/lib/booking-approval";
 import { sendApprovalRequest } from "@/lib/email";
@@ -110,11 +112,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "ไม่พบห้องนี้หรือห้องปิดใช้งาน" }, { status: 404 });
     }
 
+    const rule = checkRoomRules(
+      await loadRuleContext(room, data.startTime, data.endTime),
+      { start: data.startTime, end: data.endTime },
+      booker
+    );
+    if (rule) {
+      return NextResponse.json({ error: rule.error, field: "startTime" }, { status: rule.status });
+    }
+
     if (!mayBookRoom(booker, room.allowedDepartments)) {
       return NextResponse.json({ error: "ห้องนี้จองได้เฉพาะหน่วยงานที่กำหนด" }, { status: 403 });
     }
 
-    if (data.attendees > room.capacity) {
+    // Capacity 0 = not known yet (imported classrooms), so no limit.
+    if (room.capacity > 0 && data.attendees > room.capacity) {
       return NextResponse.json(
         { error: `จำนวนผู้เข้าร่วมเกินความจุห้อง (สูงสุด ${room.capacity} คน)`, field: "attendees" },
         { status: 400 }

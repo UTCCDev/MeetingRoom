@@ -31,6 +31,7 @@ model User {
   bookingsApproved Booking[] @relation("ApprovedBy")
   roomsAsAdmin Room[] // Rooms this user administers
   roomsAsApprover Room[] @relation("RoomApprovers") // extra approvers besides the room admin
+  closuresCreated RoomClosure[] @relation("ClosuresCreated")
 
   @@map("users")
 }
@@ -68,6 +69,8 @@ model Room {
   roomAdminId String
   status      Boolean  @default(true) // true = active, false = inactive
   requiresPresidentApproval Boolean @default(false) // e.g. ห้องไทรทอง, building 24 floor 8
+  bookable    Boolean  @default(true) // false = room stays visible but cannot be booked
+  registrarRoomCode String? @unique // ROOMCODE in the registrar timetable API, e.g. "21401"
   autoApprove Boolean @default(false) // true = bookings are approved immediately; false = room admin must approve. Ignored for president rooms
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -77,6 +80,8 @@ model Room {
   approvers   User[]   @relation("RoomApprovers") // may also approve bookings in this room
   allowedDepartments Department[] @relation("RoomDepartments") // empty = any department may book
   bookings    Booking[]
+  closures    RoomClosure[]
+  classSessions ClassSession[]
 
   @@map("rooms")
 }
@@ -85,6 +90,76 @@ enum RoomType {
   MEETING // M
   EVENT // E
   SEMINAR // S
+  CLASSROOM // C
+}
+
+// Academic term set by system admins; classroom booking opens startDate + 14 days.
+model Semester {
+  id             String   @id @default(cuid())
+  acadYear       Int
+  semester       Int
+  startDate      DateTime @db.Date
+  endDate        DateTime @db.Date // inclusive
+  lastSyncAt     DateTime?
+  lastSyncReport Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  examPeriods   ExamPeriod[]
+  classSessions ClassSession[]
+
+  @@unique([acadYear, semester])
+  @@map("semesters")
+}
+
+model ExamPeriod {
+  id         String   @id @default(cuid())
+  semesterId String
+  label      String
+  startDate  DateTime @db.Date
+  endDate    DateTime @db.Date // inclusive
+
+  semester Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+
+  @@map("exam_periods")
+}
+
+// Weekly class from the registrar timetable; expanded to dates in lib/academic-calendar.ts.
+model ClassSession {
+  id          String  @id @default(cuid())
+  semesterId  String
+  roomId      String
+  weekday     Int // 0 = Sunday
+  startTime   String // "HH:mm"
+  endTime     String
+  courseCode  String
+  courseName  String
+  section     Int
+  instructor  String?
+  enrollSeat  Int?
+  facultyName String?
+
+  semester Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@map("class_sessions")
+}
+
+// Room closed for repair; blocks booking for whole days.
+model RoomClosure {
+  id          String   @id @default(cuid())
+  roomId      String
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date // inclusive
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  room      Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy User @relation("ClosuresCreated", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@map("room_closures")
 }
 
 // Booking model - stores booking information

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { classroomWindow } from "@/lib/academic-calendar";
+import { loadSemesters } from "@/lib/academic-data";
 import { checkApprovers } from "@/lib/room-approvers";
 import { DUPLICATE_ROOM_CODE_ERROR, isDuplicateRoomCode, roomCodeMismatch, roomSchema } from "@/lib/room-schema";
 import { firstError } from "@/lib/validation";
@@ -30,6 +32,17 @@ export async function GET(
       );
     }
 
+    // Classrooms: the dates still open for booking, so the form can block or limit the date picker.
+    if (room.roomType === "CLASSROOM") {
+      const now = new Date();
+      const semesters = await loadSemesters(now, new Date(now.getTime() + 400 * 86_400_000));
+      // Room admins, the room's approvers and system admins may book exam days (special cases).
+      const user = (await getServerSession(authOptions))?.user as any;
+      const approvers = await prisma.room.findUnique({ where: { id }, select: { approvers: { select: { id: true } } } });
+      const examExempt =
+        !!user && (user.role === "SYSTEM_ADMIN" || user.id === room.roomAdminId || !!approvers?.approvers.some((a) => a.id === user.id));
+      return NextResponse.json({ ...room, classroomWindow: classroomWindow(semesters, now), examExempt });
+    }
     return NextResponse.json(room);
   } catch (error) {
     console.error("Error fetching room:", error);
@@ -96,7 +109,7 @@ export async function PUT(
       return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
     }
 
-    const { approverIds, calendarEmail, requiresPresidentApproval, autoApprove, roomType, roomNumber, code, name, description, capacity, pricePerHour, image, amenities, photos, status, roomAdminId } = parsed.data;
+    const { approverIds, calendarEmail, requiresPresidentApproval, autoApprove, roomType, roomNumber, code, name, description, capacity, pricePerHour, image, amenities, photos, status, bookable, registrarRoomCode, roomAdminId } = parsed.data;
 
     // The app writes events into this mailbox, so only system admins may point it elsewhere.
     if (
@@ -160,6 +173,8 @@ export async function PUT(
         ...(amenities && { amenities }),
         ...(photos && { photos }),
         ...(status !== undefined && { status }),
+        ...(bookable !== undefined && { bookable }),
+        ...(registrarRoomCode !== undefined && { registrarRoomCode }),
         ...(roomAdminId && { roomAdminId }),
         ...(approverIds !== undefined && { approvers: { set: approverIds.map((id) => ({ id })) } }),
       },
@@ -175,6 +190,9 @@ export async function PUT(
   } catch (error) {
     if (isDuplicateRoomCode(error)) {
       return NextResponse.json({ error: DUPLICATE_ROOM_CODE_ERROR }, { status: 409 });
+    }
+    if ((error as any)?.code === "P2002") {
+      return NextResponse.json({ error: "รหัสห้องทะเบียนนี้ถูกใช้กับห้องอื่นแล้ว" }, { status: 409 });
     }
     console.error("Error updating room:", error);
     return NextResponse.json(

@@ -40,6 +40,7 @@ export default function DatePicker({
   invalid = false,
   clearable = false,
   align = "start",
+  isDisabled,
   "aria-describedby": describedBy,
 }: {
   id: string;
@@ -52,6 +53,8 @@ export default function DatePicker({
   /** Show a "ล้าง" button, for optional filters. */
   clearable?: boolean;
   align?: "start" | "end";
+  /** Extra days that can't be picked (e.g. exam days), "YYYY-MM-DD". */
+  isDisabled?: (key: string) => boolean;
   "aria-describedby"?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -65,7 +68,7 @@ export default function DatePicker({
   const [focused, setFocused] = useState(value || today);
   const [year, month] = parse(focused);
 
-  const outOfRange = (key: string) => (!!min && key < min) || (!!max && key > max);
+  const outOfRange = (key: string) => (!!min && key < min) || (!!max && key > max) || !!isDisabled?.(key);
   const clamp = (key: string) => (min && key < min ? min : max && key > max ? max : key);
 
   const openPanel = () => {

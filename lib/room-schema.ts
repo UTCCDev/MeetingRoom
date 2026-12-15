@@ -11,7 +11,8 @@ export function roomCodeMismatch(code: string | null | undefined, roomType: Room
 /** Prisma unique-constraint error on rooms.code. */
 export function isDuplicateRoomCode(error: unknown): boolean {
   const e = error as { code?: string; meta?: { target?: unknown } };
-  return e?.code === "P2002" && String(e.meta?.target ?? "").includes("code");
+  // Target is the index name (rooms_code_key) or field list; registrarRoomCode has its own unique index.
+  return e?.code === "P2002" && /(^|[^A-Za-z])code([^A-Za-z]|$)/.test(String(e.meta?.target ?? ""));
 }
 
 export const DUPLICATE_ROOM_CODE_ERROR = "รหัสห้องนี้ถูกใช้แล้ว กรุณาตรวจสอบอาคาร ชั้น และเลขห้อง";
@@ -80,6 +81,16 @@ export const roomSchema = z.object({
     .or(z.literal("").transform(() => null)),
   roomAdminId: z.string().min(1, "กรุณาเลือกผู้ดูแลห้อง"),
   status: z.boolean().optional(),
+  // false = visible and searchable but cannot be booked.
+  bookable: z.boolean().optional(),
+  // ROOMCODE in the registrar timetable (e.g. "21401"); links synced classes to this room.
+  registrarRoomCode: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .nullable()
+    .or(z.literal("").transform(() => null)),
   // Bookings need a president approver (e.g. ห้องไทรทอง). System admins only.
   requiresPresidentApproval: z.boolean().optional(),
   // Bookings approved instantly without waiting for the room admin.

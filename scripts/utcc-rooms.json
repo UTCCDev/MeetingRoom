@@ -1,0 +1,558 @@
+{
+"21501": {
+"building": 21,
+"floor": 5
+},
+"5707": {
+"building": 5,
+"floor": 7
+},
+"21603": {
+"building": 21,
+"floor": 6
+},
+"21602": {
+"building": 21,
+"floor": 6
+},
+"21604": {
+"building": 21,
+"floor": 6
+},
+"21508": {
+"building": 21,
+"floor": 5
+},
+"21504": {
+"building": 21,
+"floor": 5
+},
+"21507": {
+"building": 21,
+"floor": 5
+},
+"23502": {
+"building": 23,
+"floor": 5
+},
+"71008": {
+"building": 7,
+"floor": 0
+},
+"71009": {
+"building": 7,
+"floor": 0
+},
+"23202": {
+"building": 23,
+"floor": 2
+},
+"24801": {
+"building": 24,
+"floor": 8
+},
+"23701": {
+"building": 23,
+"floor": 7
+},
+"5805": {
+"building": 5,
+"floor": 8
+},
+"22203": {
+"building": 22,
+"floor": 2
+},
+"7904": {
+"building": 7,
+"floor": 9
+},
+"24807": {
+"building": 24,
+"floor": 8
+},
+"7204": {
+"building": 7,
+"floor": 2
+},
+"21505": {
+"building": 21,
+"floor": 5
+},
+"21404": {
+"building": 21,
+"floor": 4
+},
+"23503": {
+"building": 23,
+"floor": 5
+},
+"21601": {
+"building": 21,
+"floor": 6
+},
+"23203": {
+"building": 23,
+"floor": 2
+},
+"21503": {
+"building": 21,
+"floor": 5
+},
+"21506": {
+"building": 21,
+"floor": 5
+},
+"23204": {
+"building": 23,
+"floor": 2
+},
+"21502": {
+"building": 21,
+"floor": 5
+},
+"23504": {
+"building": 23,
+"floor": 5
+},
+"7501": {
+"building": 7,
+"floor": 5
+},
+"21408": {
+"building": 21,
+"floor": 4
+},
+"23201": {
+"building": 23,
+"floor": 2
+},
+"7903": {
+"building": 7,
+"floor": 9
+},
+"23405": {
+"building": 23,
+"floor": 4
+},
+"7203": {
+"building": 7,
+"floor": 2
+},
+"21203": {
+"building": 21,
+"floor": 2
+},
+"22401": {
+"building": 22,
+"floor": 4
+},
+"71106": {
+"building": 7,
+"floor": 1
+},
+"21605": {
+"building": 21,
+"floor": 6
+},
+"5603": {
+"building": 5,
+"floor": 6
+},
+"7802": {
+"building": 7,
+"floor": 8
+},
+"5403": {
+"building": 5,
+"floor": 4
+},
+"5402": {
+"building": 5,
+"floor": 4
+},
+"5705": {
+"building": 5,
+"floor": 7
+},
+"1401": {
+"building": 1,
+"floor": 4
+},
+"21407": {
+"building": 21,
+"floor": 4
+},
+"7606": {
+"building": 7,
+"floor": 6
+},
+"21401": {
+"building": 21,
+"floor": 4
+},
+"7803": {
+"building": 7,
+"floor": 8
+},
+"5803": {
+"building": 5,
+"floor": 8
+},
+"21308": {
+"building": 21,
+"floor": 3
+},
+"22503": {
+"building": 22,
+"floor": 5
+},
+"22403": {
+"building": 22,
+"floor": 4
+},
+"5904": {
+"building": 5,
+"floor": 9
+},
+"5902": {
+"building": 5,
+"floor": 9
+},
+"7902": {
+"building": 7,
+"floor": 9
+},
+"21509": {
+"building": 21,
+"floor": 5
+},
+"5701": {
+"building": 5,
+"floor": 7
+},
+"5802": {
+"building": 5,
+"floor": 8
+},
+"5801": {
+"building": 5,
+"floor": 8
+},
+"5504": {
+"building": 5,
+"floor": 5
+},
+"16101": {
+"building": 16,
+"floor": 1
+},
+"21406": {
+"building": 21,
+"floor": 4
+},
+"7208": {
+"building": 7,
+"floor": 2
+},
+"21307": {
+"building": 21,
+"floor": 3
+},
+"1205A": {
+"building": 12,
+"floor": 0
+},
+"15201A": {
+"building": 15,
+"floor": 2
+},
+"15201B": {
+"building": 15,
+"floor": 2
+},
+"1205B": {
+"building": 12,
+"floor": 0
+},
+"16203": {
+"building": 16,
+"floor": 2
+},
+"21306": {
+"building": 21,
+"floor": 3
+},
+"23501": {
+"building": 23,
+"floor": 5
+},
+"21305": {
+"building": 21,
+"floor": 3
+},
+"9501": {
+"building": 9,
+"floor": 5
+},
+"21309": {
+"building": 21,
+"floor": 3
+},
+"5804": {
+"building": 5,
+"floor": 8
+},
+"5502": {
+"building": 5,
+"floor": 5
+},
+"5404": {
+"building": 5,
+"floor": 4
+},
+"5505": {
+"building": 5,
+"floor": 5
+},
+"5604": {
+"building": 5,
+"floor": 6
+},
+"5201": {
+"building": 5,
+"floor": 2
+},
+"7211": {
+"building": 7,
+"floor": 2
+},
+"7603": {
+"building": 7,
+"floor": 6
+},
+"7602": {
+"building": 7,
+"floor": 6
+},
+"21403": {
+"building": 21,
+"floor": 4
+},
+"7209": {
+"building": 7,
+"floor": 2
+},
+"7207": {
+"building": 7,
+"floor": 2
+},
+"73021": {
+"building": 7,
+"floor": 0
+},
+"7210": {
+"building": 7,
+"floor": 2
+},
+"1402": {
+"building": 1,
+"floor": 4
+},
+"7205": {
+"building": 7,
+"floor": 2
+},
+"5703": {
+"building": 5,
+"floor": 7
+},
+"21302": {
+"building": 21,
+"floor": 3
+},
+"5901": {
+"building": 5,
+"floor": 9
+},
+"7702": {
+"building": 7,
+"floor": 7
+},
+"7703": {
+"building": 7,
+"floor": 7
+},
+"5501": {
+"building": 5,
+"floor": 5
+},
+"73022": {
+"building": 7,
+"floor": 0
+},
+"5401": {
+"building": 5,
+"floor": 4
+},
+"21204": {
+"building": 21,
+"floor": 2
+},
+"21202": {
+"building": 21,
+"floor": 2
+},
+"21303": {
+"building": 21,
+"floor": 3
+},
+"7505": {
+"building": 7,
+"floor": 5
+},
+"21205": {
+"building": 21,
+"floor": 2
+},
+"21207": {
+"building": 21,
+"floor": 2
+},
+"21304": {
+"building": 21,
+"floor": 3
+},
+"1303": {
+"building": 1,
+"floor": 3
+},
+"1302": {
+"building": 1,
+"floor": 3
+},
+"26101": {
+"building": 26,
+"floor": 1
+},
+"10404": {
+"building": 10,
+"floor": 4
+},
+"7604": {
+"building": 7,
+"floor": 6
+},
+"7507": {
+"building": 7,
+"floor": 5
+},
+"21402": {
+"building": 21,
+"floor": 4
+},
+"10302": {
+"building": 10,
+"floor": 3
+},
+"10301": {
+"building": 10,
+"floor": 3
+},
+"10303": {
+"building": 10,
+"floor": 3
+},
+"1405": {
+"building": 1,
+"floor": 4
+},
+"1403": {
+"building": 1,
+"floor": 4
+},
+"5905": {
+"building": 5,
+"floor": 9
+},
+"21405": {
+"building": 21,
+"floor": 4
+},
+"21409": {
+"building": 21,
+"floor": 4
+},
+"21301": {
+"building": 21,
+"floor": 3
+},
+"5602": {
+"building": 5,
+"floor": 6
+},
+"5601": {
+"building": 5,
+"floor": 6
+},
+"9701": {
+"building": 9,
+"floor": 7
+},
+"22402": {
+"building": 22,
+"floor": 4
+},
+"5903": {
+"building": 5,
+"floor": 9
+},
+"1404": {
+"building": 1,
+"floor": 4
+},
+"22502": {
+"building": 22,
+"floor": 5
+},
+"71103": {
+"building": 7,
+"floor": 1
+},
+"7202": {
+"building": 7,
+"floor": 2
+},
+"24802": {
+"building": 24,
+"floor": 8
+},
+"22504": {
+"building": 22,
+"floor": 5
+},
+"22404": {
+"building": 22,
+"floor": 4
+},
+"71105": {
+"building": 7,
+"floor": 1
+},
+"22501": {
+"building": 22,
+"floor": 5
+},
+"7206": {
+"building": 7,
+"floor": 2
+},
+"5808": {
+"building": 5,
+"floor": 8
+},
+"7201": {
+"building": 7,
+"floor": 2
+}
+}

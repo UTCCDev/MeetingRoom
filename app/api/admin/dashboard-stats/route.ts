@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { loadClasses } from "@/lib/academic-data";
+import { dayStart } from "@/lib/academic-calendar";
 
 export async function GET(request: NextRequest) {
   try {
@@ -48,15 +50,24 @@ export async function GET(request: NextRequest) {
       approvedCountsByRoom.map((row) => [row.roomId, row._count.id])
     );
 
-    // Counts approved bookings only; most-used rooms first.
+    // Class periods held so far (registrar timetable, every semester up to now) count as use too.
+    const classCountMap = new Map<string, number>();
+    const firstSemester = await prisma.semester.findFirst({ orderBy: { startDate: "asc" } });
+    if (firstSemester) {
+      const now = new Date();
+      for (const c of await loadClasses(null, dayStart(firstSemester.startDate), now)) {
+        classCountMap.set(c.roomId, (classCountMap.get(c.roomId) ?? 0) + 1);
+      }
+    }
+
+    // Approved bookings + class periods; most-used rooms first.
     const roomUtilization = rooms
-      .map((room) => ({
-        roomId: room.id,
-        roomName: room.name,
-        roomDescription: room.description,
-        bookingCount: approvedCountMap.get(room.id) || 0,
-      }))
-      .sort((a, b) => b.bookingCount - a.bookingCount);
+      .map((room) => {
+        const bookingCount = approvedCountMap.get(room.id) || 0;
+        const classCount = classCountMap.get(room.id) || 0;
+        return { roomId: room.id, roomName: room.name, roomDescription: room.description, bookingCount, classCount, total: bookingCount + classCount };
+      })
+      .sort((a, b) => b.total - a.total);
 
     // Get booking status breakdown
     const bookingsByStatus = await prisma.booking.groupBy({

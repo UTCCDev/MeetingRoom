@@ -25,6 +25,7 @@ interface Room {
   roomType: RoomType;
   roomNumber?: string | null;
   calendarEmail?: string | null;
+  registrarRoomCode?: string | null;
   requiresPresidentApproval?: boolean;
   autoApprove?: boolean;
   name: string;
@@ -35,6 +36,7 @@ interface Room {
   amenities?: string[];
   photos?: unknown;
   status: boolean;
+  bookable?: boolean;
   roomAdmin: {
     id: string;
     name: string;
@@ -55,6 +57,7 @@ type RoomForm = {
   roomType: RoomType;
   roomNumber: string;
   calendarEmail: string;
+  registrarRoomCode: string;
   requiresPresidentApproval: boolean;
   autoApprove: boolean;
   name: string;
@@ -75,6 +78,7 @@ const EMPTY_FORM: RoomForm = {
   roomType: "MEETING",
   roomNumber: "",
   calendarEmail: "",
+  registrarRoomCode: "",
   requiresPresidentApproval: false,
   autoApprove: false,
   name: "",
@@ -200,6 +204,7 @@ export default function RoomsManagementPage() {
       roomType: room.roomType,
       roomNumber: room.roomNumber || "",
       calendarEmail: room.calendarEmail || "",
+      registrarRoomCode: room.registrarRoomCode || "",
       requiresPresidentApproval: !!room.requiresPresidentApproval,
       autoApprove: !!room.autoApprove,
       name: room.name,
@@ -261,6 +266,7 @@ export default function RoomsManagementPage() {
           roomType: form.roomType,
           roomNumber: form.roomNumber.trim(),
           calendarEmail: form.calendarEmail.trim(),
+          registrarRoomCode: form.registrarRoomCode.trim(),
           requiresPresidentApproval: form.requiresPresidentApproval,
           autoApprove: form.autoApprove,
           code: roomCode ?? "",
@@ -289,22 +295,26 @@ export default function RoomsManagementPage() {
     }
   };
 
-  const toggleStatus = async (room: Room) => {
+  // status = room shown at all; bookable = shown but booking closed.
+  const toggleFlag = async (room: Room, field: "status" | "bookable") => {
     setOpenMenuRoomId(null);
+    const next = !(room[field] ?? true);
     try {
       const response = await fetch(`/api/rooms/${room.id}/update`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: !room.status }),
+        body: JSON.stringify({ [field]: next }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "เปลี่ยนสถานะไม่สำเร็จ");
-      setRooms((rs) => rs.map((r) => (r.id === room.id ? { ...r, status: !room.status } : r)));
-      toast(room.status ? `ปิดใช้งาน "${room.name}" แล้ว` : `เปิดใช้งาน "${room.name}" แล้ว`, { type: "success" });
+      setRooms((rs) => rs.map((r) => (r.id === room.id ? { ...r, [field]: next } : r)));
+      const label = field === "status" ? (next ? "เปิดใช้งาน" : "ปิดใช้งาน") : next ? "เปิดรับจอง" : "ปิดรับจอง";
+      toast(`${label} "${room.name}" แล้ว`, { type: "success" });
     } catch (err) {
       toast(err instanceof Error ? err.message : "เปลี่ยนสถานะไม่สำเร็จ", { type: "error" });
     }
   };
+  const toggleStatus = (room: Room) => toggleFlag(room, "status");
 
   const confirmDeleteRoom = async () => {
     if (!roomPendingDelete) return;
@@ -470,8 +480,22 @@ export default function RoomsManagementPage() {
                       checked={room.status}
                       onChange={() => toggleStatus(room)}
                     />
-                    เปิดให้จอง
+                    เปิดใช้งานห้อง
                   </label>
+                  <label className="switch mt-2">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={room.bookable !== false}
+                      disabled={!room.status}
+                      onChange={() => toggleFlag(room, "bookable")}
+                    />
+                    เปิดรับจอง
+                  </label>
+                  <a href={`/admin/room-closures/${room.id}`} className="btn-text btn--s mt-2">
+                    <span className="icon icon--20" aria-hidden="true">build</span>
+                    ปิดซ่อม
+                  </a>
                   </div>
                 </div>
               ))}
@@ -650,6 +674,23 @@ export default function RoomsManagementPage() {
                     </p>
                     {errorText("calendarEmail")}
                   </div>
+
+                  {form.roomType === "CLASSROOM" && (
+                    <div className="md:col-span-6">
+                      <label htmlFor="room-registrar-code" className="field-label">รหัสห้องทะเบียน</label>
+                      <input
+                        id="room-registrar-code"
+                        value={form.registrarRoomCode}
+                        onChange={(e) => updateField("registrarRoomCode", e.target.value)}
+                        className={fieldClass("registrarRoomCode")}
+                        aria-describedby="room-registrar-code-hint"
+                        placeholder="เช่น 21401"
+                      />
+                      <p id="room-registrar-code-hint" className="text-body-small text-ink-subtle mt-1">
+                        ROOMCODE ในตารางเรียนของทะเบียน ใช้จับคู่คาบเรียนกับห้องนี้ตอนซิงก์
+                      </p>
+                    </div>
+                  )}
 
                   <div className="md:col-span-6">
                     <label className="flex items-start gap-2 cursor-pointer">

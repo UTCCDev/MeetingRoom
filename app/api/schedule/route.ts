@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { bangkokISO } from "@/lib/format";
 import { roomPlace } from "@/lib/room-code";
+import { loadClasses } from "@/lib/academic-data";
 
 // Name only: the page is open without login (housekeeping staff have no accounts), so no emails.
 const USER_PUBLIC = { select: { id: true, name: true } } as const;
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
         name: true,
         description: true,
         capacity: true,
+        roomType: true,
         bookings: {
           where: { status: { in: ["PENDING", "APPROVED"] }, startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
           select: {
@@ -48,7 +50,27 @@ export async function GET(request: NextRequest) {
       orderBy: [{ code: "asc" }, { name: "asc" }],
     });
 
-    const withPlace = rooms.map((r) => ({ ...r, ...roomPlace(r) }));
+    // Registrar class periods show as status CLASS entries next to bookings.
+    const classRoomIds = rooms.filter((r) => r.roomType === "CLASSROOM").map((r) => r.id);
+    const classes = classRoomIds.length ? await loadClasses(classRoomIds, dayStart, dayEnd) : [];
+    const withPlace = rooms.map((r) => {
+      const own = classes
+        .filter((c) => c.roomId === r.id)
+        .map((c) => ({
+          id: `class-${c.id ?? `${c.courseCode}-${c.section}`}-${c.start.getTime()}`,
+          title: `${c.courseCode} sec ${c.section} ${c.courseName ?? ""}`.trim(),
+          description: c.instructor ?? null,
+          startTime: c.start,
+          endTime: c.end,
+          status: "CLASS",
+          attendees: 0,
+          user: c.instructor ? { id: "", name: c.instructor } : null,
+          bookedFor: null,
+          department: c.facultyName ? { name: c.facultyName } : null,
+        }));
+      const bookings = [...r.bookings, ...own].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+      return { ...r, bookings, ...roomPlace(r) };
+    });
     // Filters list every building/floor of active rooms, even on a day they have no bookings.
     const places = [...new Map(withPlace.map((r) => [`${r.building}|${r.floor}`, { building: r.building, floor: r.floor }])).values()];
     // Only rooms with bookings that day; empty rooms are noise for the walk-round.

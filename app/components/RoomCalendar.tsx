@@ -11,6 +11,8 @@ export interface CalendarBooking {
   startTime: string;
   endTime: string;
   status: string;
+  /** Absent for real bookings; class / exam / closure blocks are read-only. */
+  kind?: "class" | "exam" | "closure";
 }
 
 interface Props {
@@ -309,7 +311,11 @@ function WeekGrid({
                     const approved = b.status === "APPROVED";
                     const height = ((bottom - top) / 60) * HOUR_PX;
                     const label = b.title || "มีการจองแล้ว";
-                    const tone = approved
+                    const tone = b.kind
+                      ? b.kind === "class"
+                        ? "bg-neutral-90 border-neutral-50 text-ink"
+                        : "bg-error-container border-error text-on-error-container"
+                      : approved
                       ? "bg-primary-container border-primary text-on-primary-container"
                       : "bg-highlight-container border-highlight text-on-highlight-container";
                     const body = (
@@ -324,7 +330,7 @@ function WeekGrid({
                     const style = { top: (top / 60) * HOUR_PX + 1, height: height - 2 };
                     const tip = `${formatTime(b.startTime)}–${formatTime(b.endTime)} ${label}`;
                     // Titles are only sent to signed-in users, so only those blocks open the details popup.
-                    return b.title ? (
+                    return b.title && !b.kind ? (
                       <button
                         key={b.id}
                         type="button"

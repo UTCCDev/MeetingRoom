@@ -40,6 +40,12 @@ interface Room {
   amenities?: string;
   photos?: unknown;
   status: boolean;
+  bookable?: boolean;
+  roomType?: string;
+  /** Classrooms only: dates still bookable this/next semester, null = not open. */
+  classroomWindow?: { from: string; to: string; exams: { label: string; from: string; to: string }[] } | null;
+  /** Classrooms: this user may book exam days (room admin / approver / system admin). */
+  examExempt?: boolean;
   roomAdmin: {
     name: string;
     email: string;
@@ -52,7 +58,15 @@ interface Booking {
   startTime: string;
   endTime: string;
   status: string;
+  /** Not a booking: class period, exam day or repair closure from the room calendar. */
+  kind?: "class" | "exam" | "closure";
 }
+
+const KIND_BADGE: Record<string, { label: string; className: string }> = {
+  class: { label: "คาบเรียน", className: "badge-neutral" },
+  exam: { label: "ไม่เปิดให้จอง", className: "badge-booked" },
+  closure: { label: "ปิดปรับปรุง", className: "badge-booked" },
+};
 
 type Field = "title" | "attendees" | "date" | "startTime" | "endTime";
 
@@ -118,7 +132,21 @@ export default function RoomDetailPage() {
   const showCoordinator = departmentId !== myDepartmentId;
   // Mirrors the server rule in POST /api/bookings (mayBookRoom).
   const allowedDepts: { id: string; name: string }[] = (room as any)?.allowedDepartments ?? [];
-  const bookingBlock = !me
+  const examOn = (k: string) =>
+    room?.roomType === "CLASSROOM" && !room.examExempt ? room.classroomWindow?.exams.find((e) => k >= e.from && k <= e.to) : undefined;
+  // Classroom: why the chosen date can't be booked (outside the window or an exam day), else "".
+  const dateProblem = (k: string) => {
+    const w = room?.roomType === "CLASSROOM" ? room.classroomWindow : null;
+    if (!w) return "";
+    if (k < w.from || k > w.to) return `ห้องเรียนจองได้ตั้งแต่วันที่ ${formatDate(w.from)} ถึง ${formatDate(w.to)} กรุณาเลือกวันอื่น`;
+    const exam = examOn(k);
+    return exam ? `วันนี้อยู่ในช่วง${exam.label} ห้องเรียนไม่เปิดให้จอง กรุณาเลือกวันอื่น` : "";
+  };
+  const bookingBlock = room?.bookable === false
+    ? "ห้องนี้ปิดรับจองชั่วคราว ดูตารางการใช้งานได้ แต่ยังจองไม่ได้"
+    : room?.roomType === "CLASSROOM" && !room.classroomWindow
+    ? "ห้องเรียนยังไม่เปิดให้จอง ห้องเรียนเปิดให้จองหลังสัปดาห์ที่ 2 ของภาคเรียน จนถึงวันสุดท้ายของภาคเรียน"
+    : !me
     ? ""
     : allowedDepts.length > 0 && me.role !== "SYSTEM_ADMIN" && !allowedDepts.some((d) => d.id === me.departmentId)
         ? `ห้องนี้จองได้เฉพาะ ${allowedDepts.map((d) => d.name).join(", ")}`
@@ -201,7 +229,8 @@ export default function RoomDetailPage() {
   };
 
   const dayBookings = useMemo(
-    () => bookings.filter((b) => toDateKey(b.startTime) <= date && toDateKey(b.endTime) >= date),
+    // End is exclusive: a block ending at 00:00 belongs to the day before.
+    () => bookings.filter((b) => toDateKey(b.startTime) <= date && toDateKey(new Date(new Date(b.endTime).getTime() - 1).toISOString()) >= date),
     [bookings, date]
   );
 
@@ -665,11 +694,17 @@ export default function RoomDetailPage() {
                       className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 rounded-sm border border-line bg-canvas text-body-medium"
                     >
                       <span className="icon icon--20 text-ink-subtle" aria-hidden="true">schedule</span>
-                      <span className="text-title-small text-ink tabular-nums">{formatRange(booking.startTime, booking.endTime)}</span>
-                      <span className="text-ink-muted flex-1 min-w-0 truncate">{booking.title || "มีการจองแล้ว"}</span>
-                      <span className={booking.status === "APPROVED" ? "badge-available" : "badge-pending"}>
-                        {booking.status === "APPROVED" ? "อนุมัติแล้ว" : "รอการอนุมัติ"}
+                      <span className="text-title-small text-ink tabular-nums">
+                        {booking.kind && booking.kind !== "class" ? "ทั้งวัน" : formatRange(booking.startTime, booking.endTime)}
                       </span>
+                      <span className="text-ink-muted flex-1 min-w-0 truncate">{booking.title || "มีการจองแล้ว"}</span>
+                      {booking.kind ? (
+                        <span className={KIND_BADGE[booking.kind].className}>{KIND_BADGE[booking.kind].label}</span>
+                      ) : (
+                        <span className={booking.status === "APPROVED" ? "badge-available" : "badge-pending"}>
+                          {booking.status === "APPROVED" ? "อนุมัติแล้ว" : "รอการอนุมัติ"}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -712,13 +747,21 @@ export default function RoomDetailPage() {
                   เข้าสู่ระบบเพื่อจอง
                 </Link>โระเบบ
               </div>
-            ) : bookingBlock ? (
-              <div className="text-center py-6">
-                <span className="icon icon--40 text-ink-subtle mb-3 inline-block" aria-hidden="true">lock</span>
-                <p className="text-body-medium text-ink-muted">{bookingBlock}</p>
-              </div>
             ) : (
+            <>
+            {bookingBlock && (
+              <div className="alert alert--info mb-4" role="status">
+                <span className="icon icon--24 text-primary" aria-hidden="true">lock</span>
+                {bookingBlock}
+              </div>
+            )}
             <form onSubmit={handleBooking} className="space-y-6" noValidate>
+              {/* Booking not allowed: show the form greyed out and locked, so nobody fills it in for nothing. */}
+              <fieldset
+                disabled={!!bookingBlock}
+                aria-disabled={!!bookingBlock}
+                className={`space-y-6 min-w-0 ${bookingBlock ? "opacity-50 pointer-events-none select-none" : ""}`}
+              >
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <label htmlFor="booking-title" className="field-label !mb-0">
@@ -861,12 +904,16 @@ export default function RoomDetailPage() {
                   id="booking-date"
                   value={date}
                   onChange={chooseDate}
-                  min={todayKey()}
-                  max={MAX_DATE}
+                  min={room.classroomWindow && room.classroomWindow.from > todayKey() ? room.classroomWindow.from : todayKey()}
+                  max={room.classroomWindow && room.classroomWindow.to < MAX_DATE ? room.classroomWindow.to : MAX_DATE}
+                  isDisabled={(k) => !!examOn(k)}
                   invalid={!!fieldErrors.date}
                   aria-describedby="booking-date-error"
                 />
-                <FieldError id="booking-date-error" message={fieldErrors.date} />
+                <FieldError
+                  id="booking-date-error"
+                  message={fieldErrors.date || dateProblem(date) || undefined}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3 -mb-2">
@@ -932,16 +979,20 @@ export default function RoomDetailPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || !room.status}
+                disabled={isSubmitting || !room.status || !!dateProblem(date)}
                 className="w-full btn-primary h-[52px] px-[34px] text-title-medium"
               >
                 <span className="icon icon--24" aria-hidden="true">send</span>
                 {isSubmitting ? "กำลังจอง..." : "ส่งคำขอจอง"}
               </button>
               <p className="text-body-small text-ink-subtle text-center">
-                การจองจะรอการอนุมัติจากผู้ดูแลห้อง
+                {room.roomType === "CLASSROOM"
+                  ? "ห้องเรียนอนุมัติอัตโนมัติ จองได้หลังสัปดาห์ที่ 2 ของภาคเรียน ยกเว้นช่วงสอบ"
+                  : "การจองจะรอการอนุมัติจากผู้ดูแลห้อง"}
               </p>
+              </fieldset>
             </form>
+            </>
             )}
           </div>
         </div>

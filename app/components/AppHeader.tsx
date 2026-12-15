@@ -27,6 +27,7 @@ const NAV: { href: string; label: string; icon: string; roles?: string[]; authOn
   { href: "/admin/users", label: "ผู้ใช้", icon: "group", roles: ["SYSTEM_ADMIN"] },
   { href: "/admin/departments", label: "แผนก", icon: "apartment", roles: ["SYSTEM_ADMIN"] },
   { href: "/admin/rooms", label: "จัดการห้อง", icon: "domain", roles: ["SYSTEM_ADMIN"] },
+  { href: "/admin/semesters", label: "ภาคเรียน", icon: "school", roles: ["SYSTEM_ADMIN"] },
 ];
 
 /**

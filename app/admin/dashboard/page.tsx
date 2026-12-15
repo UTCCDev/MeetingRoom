@@ -19,6 +19,8 @@ interface DashboardStats {
     roomName: string;
     roomDescription?: string | null;
     bookingCount: number;
+    classCount?: number;
+    total?: number;
   }>;
   bookingsByStatus: Record<string, number>;
 }
@@ -91,7 +93,7 @@ export default function AdminDashboardPage() {
     { icon: STATUS_ICONS.PENDING, label: "รอการอนุมัติ", value: stats.pendingBookings, card: "card--warning" },
     { icon: STATUS_ICONS.APPROVED, label: "อนุมัติแล้ว", value: stats.approvedBookings, card: "card--success" },
   ];
-  const maxRoomBookings = Math.max(...stats.roomUtilization.map((r) => r.bookingCount), 1);
+  const maxRoomBookings = Math.max(...stats.roomUtilization.map((r) => r.total ?? r.bookingCount), 1);
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -163,12 +165,18 @@ export default function AdminDashboardPage() {
                       </div>
                       <span className="text-title-small text-ink tabular-nums whitespace-nowrap">
                         {room.bookingCount} <span className="font-normal text-ink-subtle">ครั้ง</span>
+                        {!!room.classCount && (
+                          <>
+                            {" · "}
+                            {room.classCount} <span className="font-normal text-ink-subtle">คาบเรียน</span>
+                          </>
+                        )}
                       </span>
                     </div>
                     <div className="w-full bg-line rounded-full h-2 overflow-hidden">
                       <div
                         className="bg-primary h-full rounded-full"
-                        style={{ width: `${(room.bookingCount / maxRoomBookings) * 100}%` }}
+                        style={{ width: `${((room.total ?? room.bookingCount) / maxRoomBookings) * 100}%` }}
                       ></div>
                     </div>
                   </div>

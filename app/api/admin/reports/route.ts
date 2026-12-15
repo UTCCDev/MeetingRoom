@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadActor } from "@/lib/actor";
+import { loadClasses } from "@/lib/academic-data";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ROWS = 20000;
@@ -59,6 +60,7 @@ export async function GET(request: NextRequest) {
         bookings: number;
         minutes: number;
         attendees: number;
+        source: "booking" | "class";
       }
     >();
 
@@ -75,11 +77,45 @@ export async function GET(request: NextRequest) {
         bookings: 0,
         minutes: 0,
         attendees: 0,
+        source: "booking" as const,
       };
       row.bookings += 1;
       row.minutes += Math.max(0, Math.round((b.endTime.getTime() - b.startTime.getTime()) / 60000));
       row.attendees += b.attendees;
       rows.set(key, row);
+    }
+
+    // Registrar class periods count as room usage too: one row per room + faculty, source "class".
+    const rooms = await prisma.room.findMany({
+      where: {
+        roomType: "CLASSROOM",
+        ...(actor.role === "SYSTEM_ADMIN" ? {} : { OR: [{ roomAdminId: actor.id }, { approvers: { some: { id: actor.id } } }] }),
+      },
+      select: { id: true, code: true, name: true, description: true },
+    });
+    if (rooms.length) {
+      const roomById = new Map(rooms.map((r) => [r.id, r]));
+      for (const c of await loadClasses(rooms.map((r) => r.id), from, to)) {
+        const room = roomById.get(c.roomId)!;
+        const faculty = c.facultyName || "ไม่ระบุคณะ";
+        const key = `${room.id}|class|${faculty}`;
+        const row = rows.get(key) ?? {
+          roomId: room.id,
+          roomCode: room.code,
+          roomName: room.name,
+          roomDescription: room.description,
+          departmentId: null,
+          departmentName: faculty,
+          bookings: 0,
+          minutes: 0,
+          attendees: 0,
+          source: "class" as const,
+        };
+        row.bookings += 1;
+        row.minutes += Math.round((c.end.getTime() - c.start.getTime()) / 60000);
+        row.attendees += c.enrollSeat ?? 0;
+        rows.set(key, row);
+      }
     }
 
     return NextResponse.json({ rows: [...rows.values()], truncated: bookings.length === MAX_ROWS });

@@ -132,6 +132,7 @@ export const STATUS_LABELS: Record<string, string> = {
   APPROVED: "อนุมัติแล้ว",
   REJECTED: "ปฏิเสธแล้ว",
   CANCELLED: "ยกเลิกแล้ว",
+  CLASS: "คาบเรียน",
 };
 
 /** Heavent DS badge class and Material Symbols icon per booking status. */
@@ -140,6 +141,7 @@ export const STATUS_BADGE: Record<string, string> = {
   APPROVED: "badge-available",
   REJECTED: "badge-booked",
   CANCELLED: "badge-neutral",
+  CLASS: "badge-neutral",
 };
 
 export const STATUS_ICONS: Record<string, string> = {
@@ -147,6 +149,7 @@ export const STATUS_ICONS: Record<string, string> = {
   APPROVED: "check_circle",
   REJECTED: "cancel",
   CANCELLED: "block",
+  CLASS: "school",
 };
 
 /** Amenities arrive as an array, a JSON string or a comma list — always return a clean array. */
