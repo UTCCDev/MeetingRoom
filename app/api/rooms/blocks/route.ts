@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bangkokISO } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { bookingOpenDate, examAt, findSemester, rangeInterval } from "@/lib/academic-calendar";
+import { bookingOpenDate, currentSemester, examAt, findSemester, rangeInterval } from "@/lib/academic-calendar";
 import { loadClasses, loadClosures, loadSemesters } from "@/lib/academic-data";
 
 /**
@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
   const out: Record<string, Block[]> = {};
   const add = (roomId: string, b: Block) => (out[roomId] ??= []).push(b);
 
-  const semesters = await loadSemesters(from, to);
+  const now = new Date();
+  const semesters = await loadSemesters(now < from ? now : from, to);
   const [classes, closures] = await Promise.all([loadClasses(null, from, to, semesters), loadClosures(null, from, to)]);
   for (const c of classes) add(c.roomId, { startTime: c.start, endTime: c.end, kind: "class", label: `${c.courseCode} sec ${c.section}` });
   for (const c of closures) {
@@ -30,8 +31,11 @@ export async function GET(request: NextRequest) {
   // Classrooms all day: exam days, or days outside the booking window (no semester / first 2 weeks).
   const sem = findSemester(semesters, from);
   const exam = sem ? examAt(sem, { start: from, end: to }) : null;
+  const current = currentSemester(semesters, now);
   const closedLabel = !sem
     ? "นอกภาคเรียน ไม่เปิดให้จอง"
+    : !current || current.id !== sem.id
+    ? "ยังไม่เปิดให้จอง (จองได้เฉพาะภาคเรียนปัจจุบัน)"
     : from < bookingOpenDate(sem)
     ? "ยังไม่เปิดให้จอง (2 สัปดาห์แรกของภาคเรียน)"
     : exam

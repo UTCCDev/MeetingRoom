@@ -155,7 +155,8 @@ export async function moveCandidates(bookingId: string, actor: Actor) {
   const iv = { start: booking.startTime, end: booking.endTime };
   const from = dayStart(new Date(iv.start.getTime() + 7 * 3600_000));
   const ids = rooms.map((r) => r.id);
-  const semesters = await loadSemesters(from, iv.end);
+  const now = new Date();
+  const semesters = await loadSemesters(now < from ? now : from, iv.end);
   const [classes, closures] = await Promise.all([
     loadClasses(rooms.filter((r) => r.roomType === "CLASSROOM").map((r) => r.id), from, iv.end, semesters),
     loadClosures(ids, from, iv.end),

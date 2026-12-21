@@ -122,3 +122,12 @@ describe("co-taught classes", () => {
     expect(data.find((x: any) => x.section === 1).instructor).toBe("อ.ก, อ.ข");
   });
 });
+
+describe("cross-listed classes", () => {
+  it("keeps combined classes with different codes as separate sessions", async () => {
+    await syncTimetable("s1", okFetch([row({ COURSECODE: "GE072", ENROLLSEAT: 3 }), row({ COURSECODE: "GE5072", ENROLLSEAT: 50 }), row({ COURSECODE: "BL201", COURSENAMEENG: "อื่น" })]));
+    const data = prisma.classSession.createMany.mock.calls[0][0].data;
+    expect(data).toHaveLength(3);
+    expect(data.map((d: { courseCode: string }) => d.courseCode)).toEqual(["GE072", "GE5072", "BL201"]);
+  });
+});

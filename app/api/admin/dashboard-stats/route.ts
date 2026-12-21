@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadClasses } from "@/lib/academic-data";
+import { groupClasses } from "@/lib/academic-calendar";
 import { dayStart } from "@/lib/academic-calendar";
 
 export async function GET(request: NextRequest) {
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
     const firstSemester = await prisma.semester.findFirst({ orderBy: { startDate: "asc" } });
     if (firstSemester) {
       const now = new Date();
-      for (const c of await loadClasses(null, dayStart(firstSemester.startDate), now)) {
+      for (const { items: [c] } of groupClasses(await loadClasses(null, dayStart(firstSemester.startDate), now))) {
         classCountMap.set(c.roomId, (classCountMap.get(c.roomId) ?? 0) + 1);
       }
     }

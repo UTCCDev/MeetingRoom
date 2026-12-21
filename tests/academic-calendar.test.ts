@@ -35,6 +35,7 @@ const ctx = (over: Partial<RuleContext["room"]> = {}, rest: Partial<RuleContext>
   semesters: [sem],
   closures: [],
   classes: expandClassSessions([monClass], [sem], bkk("2026-06-01T00:00"), bkk("2026-11-01T00:00")),
+  now: bkk("2026-06-20T09:00"),
   ...rest,
 });
 const user = { id: "u1", role: "USER" };
@@ -120,5 +121,36 @@ describe("classroomWindow", () => {
   });
   it("after semester → null", () => {
     expect(classroomWindow([sem], bkk("2026-10-11T10:00"))).toBeNull();
+  });
+});
+
+describe("term-by-term booking", () => {
+  const sem2: SemesterInfo = { id: "s2", startDate: d("2026-11-02"), endDate: d("2027-03-01"), exams: [] };
+  const both = (now: string) => ({ ...ctx({}, { semesters: [sem, sem2] }), now: bkk(now) });
+  it("next term is not bookable while the current term runs", () => {
+    expect(checkRoomRules(both("2026-07-01T09:00"), iv("2026-12-01T13:00", "2026-12-01T14:00"), user)?.status).toBe(400);
+  });
+  it("current term still bookable", () => {
+    expect(checkRoomRules(both("2026-07-01T09:00"), iv("2026-07-06T11:00", "2026-07-06T12:00"), user)).toBeNull();
+  });
+  it("next term opens once the current term has ended", () => {
+    expect(checkRoomRules(both("2026-10-12T09:00"), iv("2026-12-01T13:00", "2026-12-01T14:00"), user)).toBeNull();
+  });
+});
+
+describe("groupClasses", () => {
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 15, h - 7, m));
+  it("merges overlapping classes in the same room into one group with union span", async () => {
+    const { groupClasses } = await import("../lib/academic-calendar");
+    const g = groupClasses([
+      { roomId: "r1", start: at(13), end: at(17, 55), courseCode: "GE403" },
+      { roomId: "r1", start: at(11, 30), end: at(17, 55), courseCode: "BL201" },
+      { roomId: "r2", start: at(13), end: at(14), courseCode: "X" },
+      { roomId: "r1", start: at(18), end: at(19), courseCode: "Y" },
+    ]);
+    expect(g).toHaveLength(3);
+    expect(g[0].items.map((i) => i.courseCode)).toEqual(["BL201", "GE403"]);
+    expect(g[0].start).toEqual(at(11, 30));
+    expect(g[0].end).toEqual(at(17, 55));
   });
 });

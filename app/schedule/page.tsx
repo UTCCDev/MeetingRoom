@@ -24,6 +24,8 @@ interface ScheduleBooking {
   user?: Person | null;
   bookedFor?: Person | null;
   department?: { name: string } | null;
+  /** Combined classes (เรียนร่วม): each course taught together in this slot. */
+  classes?: { courseCode: string; section: string; courseName: string | null; instructor: string | null; facultyName: string | null; enrollSeat: number | null; startTime: string; endTime: string }[];
 }
 
 interface ScheduleRoom {
@@ -32,6 +34,7 @@ interface ScheduleRoom {
   name: string;
   description?: string | null;
   capacity: number;
+  roomType?: string;
   building: string;
   floor: string;
   bookings: ScheduleBooking[];
@@ -69,6 +72,8 @@ export default function SchedulePage() {
   const [date, setDate] = useState(today);
   const [building, setBuilding] = useState(ALL);
   const [floor, setFloor] = useState(ALL);
+  // "meeting" = every non-classroom room (M/E/S), "class" = classrooms (C).
+  const [kind, setKind] = useState<"" | "meeting" | "class">(ALL);
   const [rooms, setRooms] = useState<ScheduleRoom[]>([]);
   const [places, setPlaces] = useState<{ building: string; floor: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,6 +85,7 @@ export default function SchedulePage() {
       const saved = JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
       if (typeof saved.building === "string") setBuilding(saved.building);
       if (typeof saved.floor === "string") setFloor(saved.floor);
+      if (saved.kind === "meeting" || saved.kind === "class") setKind(saved.kind);
     } catch {}
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
@@ -87,9 +93,9 @@ export default function SchedulePage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PREF_KEY, JSON.stringify({ building, floor }));
+      localStorage.setItem(PREF_KEY, JSON.stringify({ building, floor, kind }));
     } catch {}
-  }, [building, floor]);
+  }, [building, floor, kind]);
 
   useEffect(() => {
     let alive = true;
@@ -127,7 +133,8 @@ export default function SchedulePage() {
   const visible = rooms.filter(
     (r) =>
       (building === ALL || (r.building || NO_VALUE) === building) &&
-      (floor === ALL || (r.floor || NO_VALUE) === floor)
+      (floor === ALL || (r.floor || NO_VALUE) === floor) &&
+      (kind === ALL || (kind === "class") === (r.roomType === "CLASSROOM"))
   );
 
   // Group: building → floor → rooms.
@@ -176,7 +183,7 @@ export default function SchedulePage() {
           ตรวจดูว่าห้องถูกใช้งานตรงตามการจองหรือไม่ เลือกอาคารและชั้นที่รับผิดชอบ ระบบจะจำตัวเลือกไว้ในเครื่องนี้
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
           <div>
             <label htmlFor="schedule-date" className="field-label">วันที่</label>
             <div className="flex items-center gap-1">
@@ -190,6 +197,21 @@ export default function SchedulePage() {
                 <span className="icon icon--24" aria-hidden="true">chevron_right</span>
               </button>
             </div>
+          </div>
+          <div>
+            <label htmlFor="schedule-kind" className="field-label">ประเภทห้อง</label>
+            <Dropdown
+              id="schedule-kind"
+              value={kind}
+              onChange={(v) => setKind(v as typeof kind)}
+              options={[
+                { value: ALL, label: "ทุกประเภท" },
+                { value: "meeting", label: "ห้องประชุม" },
+                { value: "class", label: "ห้องเรียน" },
+              ]}
+              placeholder="ทุกประเภท"
+              searchPlaceholder="ค้นหาประเภท"
+            />
           </div>
           <div>
             <label htmlFor="schedule-building" className="field-label">อาคาร</label>
@@ -306,11 +328,26 @@ export default function SchedulePage() {
                                       </span>
                                     )}
                                   </div>
+                                  {b.classes ? (
+                                    <ul className="space-y-1">
+                                      {b.classes.map((c) => (
+                                        <li key={`${c.courseCode}-${c.section}`} className="text-body-small text-ink-muted">
+                                          <span className="text-ink font-medium">{c.courseCode} sec {c.section}</span>
+                                          {c.courseName && <> {c.courseName}</>} · {formatTime(c.startTime)}–{formatTime(c.endTime)}
+                                          <br />
+                                          ผู้สอน: {c.instructor ?? "-"}
+                                          {c.facultyName && <> · {c.facultyName}</>}
+                                          {c.enrollSeat ? <> · {c.enrollSeat} คน</> : null}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
                                   <p className="text-body-small text-ink-muted flex items-center gap-1">
                                     <span className="icon icon--20" aria-hidden="true">person</span>
                                     {b.status === "CLASS" ? "ผู้สอน" : "ผู้จอง"}: {b.user?.name ?? "-"}
                                     {b.department?.name && <> · {b.department.name}</>}
                                   </p>
+                                  )}
                                   {b.bookedFor && (
                                     <p className="text-body-small text-ink-muted flex items-center gap-1">
                                       <span className="icon icon--20" aria-hidden="true">person_add</span>
@@ -323,7 +360,7 @@ export default function SchedulePage() {
                                       {b.attendees} คน
                                     </p>
                                   )}
-                                  {b.description && (
+                                  {b.description && b.status !== "CLASS" && (
                                     <p className="text-body-small text-ink-muted whitespace-pre-line break-words">{b.description}</p>
                                   )}
                                 </div>

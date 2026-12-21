@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadActor } from "@/lib/actor";
 import { loadClasses } from "@/lib/academic-data";
+import { groupClasses } from "@/lib/academic-calendar";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ROWS = 20000;
@@ -95,9 +96,10 @@ export async function GET(request: NextRequest) {
     });
     if (rooms.length) {
       const roomById = new Map(rooms.map((r) => [r.id, r]));
-      for (const c of await loadClasses(rooms.map((r) => r.id), from, to)) {
-        const room = roomById.get(c.roomId)!;
-        const faculty = c.facultyName || "ไม่ระบุคณะ";
+      // Combined classes (overlapping) count once, by the span they cover together.
+      for (const g of groupClasses(await loadClasses(rooms.map((r) => r.id), from, to))) {
+        const room = roomById.get(g.items[0].roomId)!;
+        const faculty = [...new Set(g.items.map((i) => i.facultyName).filter(Boolean))].sort().join(", ") || "ไม่ระบุคณะ";
         const key = `${room.id}|class|${faculty}`;
         const row = rows.get(key) ?? {
           roomId: room.id,
@@ -112,8 +114,8 @@ export async function GET(request: NextRequest) {
           source: "class" as const,
         };
         row.bookings += 1;
-        row.minutes += Math.round((c.end.getTime() - c.start.getTime()) / 60000);
-        row.attendees += c.enrollSeat ?? 0;
+        row.minutes += Math.round((g.end.getTime() - g.start.getTime()) / 60000);
+        row.attendees += g.items.reduce((n, i) => n + (i.enrollSeat ?? 0), 0);
         rows.set(key, row);
       }
     }

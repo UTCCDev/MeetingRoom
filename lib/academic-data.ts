@@ -62,7 +62,9 @@ type RoomForRules = {
 /** Everything checkRoomRules needs for one room around one interval. */
 export async function loadRuleContext(room: RoomForRules, start: Date, end: Date): Promise<RuleContext> {
   const from = dayStart(new Date(start.getTime() + 7 * 3600_000));
-  const semesters = await loadSemesters(from, end);
+  // Include today's term too: the term-by-term rule compares the booking's term with the current one.
+  const now = new Date();
+  const semesters = await loadSemesters(now < from ? now : from, end);
   const [classes, closures] = await Promise.all([
     room.roomType === "CLASSROOM" ? loadClasses([room.id], from, end, semesters) : Promise.resolve([]),
     loadClosures([room.id], from, end),

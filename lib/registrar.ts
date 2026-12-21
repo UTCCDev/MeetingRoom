@@ -97,6 +97,10 @@ export async function syncTimetable(
     }
     const { roomCode, ...rest } = row;
     // Co-taught classes come as one row per instructor: keep one session, list every instructor.
+    // Same class in the same slot: one row per co-teacher, or cross-listed codes (GE072 / GE5072)
+    // that share a course name. Keep one session, list every code and instructor.
+    // Same course+section in the same slot = co-teaching rows (one per instructor). Combined classes
+    // (different codes, overlapping) stay separate and are grouped at display time.
     const key = `${room.id}|${row.weekday}|${row.startTime}|${row.endTime}|${row.courseCode}|${row.section}`;
     const same = byKey.get(key);
     if (same) {

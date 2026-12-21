@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { bangkokISO } from "@/lib/format";
 import { roomPlace } from "@/lib/room-code";
 import { loadClasses } from "@/lib/academic-data";
+import { groupClasses } from "@/lib/academic-calendar";
 
 // Name only: the page is open without login (housekeeping staff have no accounts), so no emails.
 const USER_PUBLIC = { select: { id: true, name: true } } as const;
@@ -54,20 +55,36 @@ export async function GET(request: NextRequest) {
     const classRoomIds = rooms.filter((r) => r.roomType === "CLASSROOM").map((r) => r.id);
     const classes = classRoomIds.length ? await loadClasses(classRoomIds, dayStart, dayEnd) : [];
     const withPlace = rooms.map((r) => {
-      const own = classes
-        .filter((c) => c.roomId === r.id)
-        .map((c) => ({
-          id: `class-${c.id ?? `${c.courseCode}-${c.section}`}-${c.start.getTime()}`,
-          title: `${c.courseCode} sec ${c.section} ${c.courseName ?? ""}`.trim(),
-          description: c.instructor ?? null,
-          startTime: c.start,
-          endTime: c.end,
+      // Overlapping classes in one room are combined classes (เรียนร่วม): one entry, each course listed in `classes`.
+      const own = groupClasses(classes.filter((c) => c.roomId === r.id)).map((g) => {
+        const c = g.items[0];
+        const joined = (xs: (string | null | undefined)[]) => [...new Set(xs.filter(Boolean))].join(", ") || null;
+        return {
+          id: `class-${c.id ?? `${c.courseCode}-${c.section}`}-${g.start.getTime()}`,
+          title: g.items.length > 1 ? `เรียนร่วม ${g.items.length} วิชา` : `${c.courseCode} sec ${c.section} ${c.courseName ?? ""}`.trim(),
+          description: null,
+          startTime: g.start,
+          endTime: g.end,
           status: "CLASS",
           attendees: 0,
-          user: c.instructor ? { id: "", name: c.instructor } : null,
+          user: joined(g.items.map((i) => i.instructor)) ? { id: "", name: joined(g.items.map((i) => i.instructor))! } : null,
           bookedFor: null,
-          department: c.facultyName ? { name: c.facultyName } : null,
-        }));
+          department: joined(g.items.map((i) => i.facultyName)) ? { name: joined(g.items.map((i) => i.facultyName))! } : null,
+          classes:
+            g.items.length > 1
+              ? g.items.map((i) => ({
+                  courseCode: i.courseCode,
+                  section: i.section,
+                  courseName: i.courseName ?? null,
+                  instructor: i.instructor ?? null,
+                  facultyName: i.facultyName ?? null,
+                  enrollSeat: i.enrollSeat ?? null,
+                  startTime: i.start,
+                  endTime: i.end,
+                }))
+              : undefined,
+        };
+      });
       const bookings = [...r.bookings, ...own].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
       return { ...r, bookings, ...roomPlace(r) };
     });

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { dayStart, rangeInterval } from "@/lib/academic-calendar";
+import { dayStart, groupClasses, groupTitle, rangeInterval } from "@/lib/academic-calendar";
 import { loadClasses, loadClosures, loadSemesters } from "@/lib/academic-data";
 
 /** Non-booking busy blocks on a room's calendar: class periods, exam days (classrooms) and repair closures. */
@@ -25,13 +25,14 @@ export async function roomBlocks(room: { id: string; roomType: string }, from: D
   if (room.roomType !== "CLASSROOM") return blocks;
 
   const semesters = await loadSemesters(start, to);
-  for (const c of await loadClasses([room.id], start, to, semesters)) {
+  for (const g of groupClasses(await loadClasses([room.id], start, to, semesters))) {
+    const c = g.items[0];
     blocks.push({
-      id: `class-${c.id ?? `${c.courseCode}-${c.section}`}-${c.start.getTime()}`,
+      id: `class-${c.id ?? `${c.courseCode}-${c.section}`}-${g.start.getTime()}`,
       kind: "class",
-      title: `${c.courseCode} sec ${c.section}${c.instructor ? ` · ${c.instructor}` : ""}`,
-      startTime: c.start.toISOString(),
-      endTime: c.end.toISOString(),
+      title: g.items.length > 1 ? groupTitle(g.items) : `${c.courseCode} sec ${c.section}${c.instructor ? ` · ${c.instructor}` : ""}`,
+      startTime: g.start.toISOString(),
+      endTime: g.end.toISOString(),
       status: "BLOCKED",
     });
   }

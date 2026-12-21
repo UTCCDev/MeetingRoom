@@ -32,6 +32,8 @@ export type RuleContext = {
   semesters: SemesterInfo[];
   closures: DateRange[];
   classes: ClassOccurrence[];
+  /** Defaults to the real clock; tests pin it. */
+  now?: Date;
 };
 export type RuleError = { status: 400 | 403 | 404 | 409; error: string };
 
@@ -119,6 +121,11 @@ export function checkRoomRules(ctx: RuleContext, iv: Interval, actor: { id: stri
   if (!sem || iv.end > dayEndExclusive(sem.endDate)) {
     return { status: 400, error: "ห้องเรียนจองได้เฉพาะช่วงภาคเรียน" };
   }
+  // Term by term: only the current term (earliest not yet ended) is bookable, even if the next is set up.
+  const current = currentSemester(ctx.semesters, ctx.now ?? new Date());
+  if (!current || current.id !== sem.id) {
+    return { status: 400, error: "ห้องเรียนจองได้เฉพาะภาคเรียนปัจจุบัน" };
+  }
   const opens = bookingOpenDate(sem);
   if (iv.start < opens) return { status: 400, error: `ห้องเรียนเปิดให้จองตั้งแต่วันที่ ${fmtDate(opens)}` };
   const isRoomAdmin =
@@ -138,11 +145,17 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
  */
 export type ClassroomWindow = { from: string; to: string; exams: { label: string; from: string; to: string }[] };
 
+/** The term bookings are open for: the earliest one whose last day hasn't passed. */
+export function currentSemester(semesters: SemesterInfo[], now: Date): SemesterInfo | null {
+  const today = bangkokDate(now);
+  return (
+    [...semesters].filter((s) => s.endDate >= today).sort((a, b) => a.startDate.getTime() - b.startDate.getTime())[0] ?? null
+  );
+}
+
 export function classroomWindow(semesters: SemesterInfo[], now: Date): ClassroomWindow | null {
   const today = bangkokDate(now);
-  const next = [...semesters]
-    .filter((s) => s.endDate >= today)
-    .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())[0];
+  const next = currentSemester(semesters, now);
   if (!next) return null;
   const open = bangkokDate(bookingOpenDate(next));
   return {
@@ -151,3 +164,25 @@ export function classroomWindow(semesters: SemesterInfo[], now: Date): Classroom
     exams: next.exams.map((e) => ({ label: e.label, from: ymd(e.startDate), to: ymd(e.endDate) })),
   };
 }
+
+export type ClassGroup<T extends Interval> = { start: Date; end: Date; items: T[] };
+
+/** Clusters overlapping classes (combined classes, "เรียนร่วม") per room; callers pass one room's classes or key by roomId. */
+export function groupClasses<T extends Interval & { roomId?: string }>(classes: T[]): ClassGroup<T>[] {
+  const sorted = [...classes].sort((a, b) => (a.roomId ?? "").localeCompare(b.roomId ?? "") || a.start.getTime() - b.start.getTime());
+  const groups: ClassGroup<T>[] = [];
+  let cur: ClassGroup<T> | null = null;
+  for (const c of sorted) {
+    if (cur && (cur.items[0].roomId ?? "") === (c.roomId ?? "") && c.start < cur.end) {
+      cur.items.push(c);
+      if (c.end > cur.end) cur.end = c.end;
+    } else {
+      cur = { start: c.start, end: c.end, items: [c] };
+      groups.push(cur);
+    }
+  }
+  return groups;
+}
+
+export const groupTitle = (items: { courseCode: string; section: string | number }[]) =>
+  items.length > 1 ? `เรียนร่วม ${items.length} วิชา: ${items.map((i) => `${i.courseCode} sec ${i.section}`).join(", ")}` : `${items[0].courseCode} sec ${items[0].section}`;
