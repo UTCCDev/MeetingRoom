@@ -33,7 +33,7 @@ const ROLE_LABELS: Record<string, string> = {
   USER: "ผู้ใช้ทั่วไป",
   ROOM_ADMIN: "ผู้ดูแลห้อง",
   SYSTEM_ADMIN: "ผู้ดูแลระบบ",
-  EXTERNAL: "ผู้ใช้ภายนอก",
+  EXTERNAL: "ผู้ใช้ (ดูอย่างเดียว)",
 };
 
 // Partner accounts stop working on this date unless an admin extends them.

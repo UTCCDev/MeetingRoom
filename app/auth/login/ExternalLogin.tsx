@@ -74,20 +74,20 @@ export default function ExternalLogin({ callbackUrl }: { callbackUrl: () => stri
         else requestCode();
       }}
     >
-      <div className="login__divider">บุคคลภายนอก</div>
+      <div className="login__divider">หรือ</div>
 
       {error && <p className="alert alert--error" role="alert">{error}</p>}
 
       {!sent ? (
         <>
-          <label className="login__label" htmlFor="external-email">อีเมลที่ได้รับเชิญ</label>
+          <label className="login__label" htmlFor="external-email">ล็อกอินด้วยอีเมล แบบรหัสผ่านใช้ครั้งเดียว</label>
           <input
             id="external-email"
             className="login__input"
             type="email"
             inputMode="email"
             autoComplete="email"
-            placeholder="name@company.com"
+            placeholder="example@email.com"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -95,7 +95,7 @@ export default function ExternalLogin({ callbackUrl }: { callbackUrl: () => stri
             }}
           />
           <button type="submit" className="btn btn--outlined btn--block" disabled={busy || !email.trim()}>
-            {busy ? "กำลังส่ง…" : "ขอรหัส"}
+            {busy ? "กำลังส่งรหัส…" : "เข้าสู่ระบบ"}
           </button>
         </>
       ) : (

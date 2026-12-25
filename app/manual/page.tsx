@@ -145,7 +145,7 @@ const SECTIONS: Section[] = [
         icon: "login",
         title: "เข้าสู่ระบบด้วยรหัสทางอีเมล",
         steps: [
-          "ที่หน้าเข้าสู่ระบบ กรอกอีเมลที่ได้รับเชิญในส่วน “บุคคลภายนอก” แล้วกด “ขอรหัส”",
+          "ที่หน้าเข้าสู่ระบบ กรอกอีเมลที่ได้รับเชิญในช่อง “ล็อกอินด้วยอีเมล แบบรหัสผ่านใช้ครั้งเดียว” แล้วกด “เข้าสู่ระบบ”",
           "เปิดอีเมล นำรหัส 6 หลักมากรอก แล้วกด “เข้าสู่ระบบ”",
         ],
         tip: "รหัสใช้ได้ครั้งเดียวภายใน 10 นาที ถ้าไม่พบอีเมล ให้ดูในโฟลเดอร์จดหมายขยะ",
@@ -318,7 +318,7 @@ const SECTIONS: Section[] = [
   },
 ];
 
-const ROLE_NAMES: Record<Role, string> = { USER: "ผู้ใช้ทั่วไป", ROOM_ADMIN: "ผู้ดูแลห้อง", SYSTEM_ADMIN: "ผู้ดูแลระบบ", EXTERNAL: "ผู้ใช้ภายนอก" };
+const ROLE_NAMES: Record<Role, string> = { USER: "ผู้ใช้ทั่วไป", ROOM_ADMIN: "ผู้ดูแลห้อง", SYSTEM_ADMIN: "ผู้ดูแลระบบ", EXTERNAL: "ผู้ใช้" };
 
 /** Print-only copy of the manual (Export PDF): cover, contents, then every section for the role. */
 function PrintManual({ sections, role }: { sections: Section[]; role: Role }) {

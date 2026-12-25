@@ -18,7 +18,7 @@ import {
 } from "@/lib/validation";
 
 const ROLES = ["USER", "ROOM_ADMIN", "SYSTEM_ADMIN", "EXTERNAL"] as const;
-const STAFF_EMAIL_ERROR = "อีเมลของมหาวิทยาลัยต้องเข้าสู่ระบบด้วย Microsoft 365 ใช้เป็นผู้ใช้ภายนอกไม่ได้";
+const STAFF_EMAIL_ERROR = "อีเมลของมหาวิทยาลัยต้องเข้าสู่ระบบด้วย Microsoft 365 ใช้กับบทบาทดูอย่างเดียวไม่ได้";
 const USER_FIELDS = {
   id: true,
   email: true,
@@ -114,16 +114,16 @@ export async function PUT(request: NextRequest) {
     const finalRole = newRole ?? targetUser.role;
     const external = isExternalRole(targetUser.role);
     if (isExternalRole(finalRole) !== external) {
-      return NextResponse.json({ error: "เปลี่ยนบทบาทระหว่างผู้ใช้ภายนอกกับบุคลากรไม่ได้ กรุณาสร้างบัญชีใหม่" }, { status: 400 });
+      return NextResponse.json({ error: "เปลี่ยนบทบาทระหว่างผู้ใช้แบบดูอย่างเดียวกับบุคลากรไม่ได้ กรุณาสร้างบัญชีใหม่" }, { status: 400 });
     }
     if (external && (password || autoApproveBooking || isPresidentApprover || departmentId)) {
-      return NextResponse.json({ error: "ผู้ใช้ภายนอกดูข้อมูลได้อย่างเดียว ตั้งรหัสผ่าน แผนก หรือสิทธิ์อนุมัติไม่ได้" }, { status: 400 });
+      return NextResponse.json({ error: "บัญชีนี้ดูข้อมูลได้อย่างเดียว ตั้งรหัสผ่าน แผนก หรือสิทธิ์อนุมัติไม่ได้" }, { status: 400 });
     }
     if (external && email && isStaffEmailDomain(email)) {
       return NextResponse.json({ error: STAFF_EMAIL_ERROR }, { status: 400 });
     }
     if (!external && expiresAt) {
-      return NextResponse.json({ error: "กำหนดวันหมดอายุได้เฉพาะผู้ใช้ภายนอก" }, { status: 400 });
+      return NextResponse.json({ error: "กำหนดวันหมดอายุได้เฉพาะผู้ใช้แบบดูอย่างเดียว" }, { status: 400 });
     }
     if (isPresidentApprover && finalRole === "USER") {
       return NextResponse.json(

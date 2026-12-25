@@ -141,7 +141,7 @@
 
 @media (max-width: 767px) {
   .login { --type-h3: 500 2rem/1.2 var(--font-family); }
-  .login__stage { gap: 20px; padding-top: 32px; }
+  .login__stage { gap: 20px; padding-top: 68px; } /* clears "กลับหน้าหลัก" */
   .login__logo { height: 56px; }
   .login__card { padding: 28px 20px 24px; border-radius: 22px; }
   .login__shield { width: 70vw; right: -20vw; bottom: -10vh; }

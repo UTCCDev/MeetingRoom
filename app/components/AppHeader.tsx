@@ -12,7 +12,7 @@ const ROLE_LABELS: Record<string, string> = {
   USER: "ผู้ใช้ทั่วไป",
   ROOM_ADMIN: "ผู้ดูแลห้อง",
   SYSTEM_ADMIN: "ผู้ดูแลระบบ",
-  EXTERNAL: "ผู้ใช้ภายนอก",
+  EXTERNAL: "ผู้ใช้",
 };
 
 const NAV: { href: string; label: string; icon: string; roles?: string[]; authOnly?: boolean; staffOnly?: boolean }[] = [

@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const userId = typeof body?.userId === "string" ? body.userId : "";
     const user = userId ? await prisma.user.findUnique({ where: { id: userId } }) : null;
     if (!user || !isExternalRole(user.role)) {
-      return NextResponse.json({ error: "ไม่พบผู้ใช้ภายนอกนี้" }, { status: 404 });
+      return NextResponse.json({ error: "ไม่พบผู้ใช้นี้" }, { status: 404 });
     }
     if (!isAccountUsable(user)) {
       return NextResponse.json({ error: "บัญชีนี้ปิดอยู่หรือหมดอายุแล้ว" }, { status: 400 });
