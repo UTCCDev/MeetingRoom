@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { hideEmails } from "@/lib/external-view";
+import { isExternalRole } from "@/lib/validation";
 
 export async function GET(
   request: NextRequest,
@@ -29,6 +31,9 @@ export async function GET(
       },
     });
 
+    if (isExternalRole((session?.user as any)?.role)) {
+      return NextResponse.json(bookings.map((b) => ({ ...b, title: hideEmails(b.title) })));
+    }
     return NextResponse.json(bookings);
   } catch (error) {
     console.error("Error fetching room bookings:", error);

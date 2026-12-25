@@ -15,6 +15,10 @@ type FullBooking = {
   department: { id: string; name: string } | null;
 };
 
+/** Staff sometimes type email addresses into a booking's text; partners don't get to see those. */
+export const hideEmails = <T extends string | null>(text: T): T =>
+  (text && text.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[ซ่อนอีเมล]")) as T;
+
 const person = (p: Person | null) => (p ? { id: p.id, name: p.name } : null);
 
 /**
@@ -25,8 +29,8 @@ export function externalBookingView(b: FullBooking) {
   if (b.status !== "PENDING" && b.status !== "APPROVED") return null;
   return {
     id: b.id,
-    title: b.title,
-    description: b.description,
+    title: hideEmails(b.title),
+    description: hideEmails(b.description),
     startTime: b.startTime,
     endTime: b.endTime,
     status: b.status,

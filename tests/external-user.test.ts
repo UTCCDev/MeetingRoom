@@ -26,6 +26,7 @@ import { POST as CREATE_USER, PUT as UPDATE_USER } from "@/app/api/admin/users/r
 import { POST as INVITE } from "@/app/api/admin/users/invite/route";
 import { GET as SCHEDULE } from "@/app/api/schedule/route";
 import { GET as SIGNED_IN_SCHEDULE } from "@/app/api/bookings-schedule/route";
+import { GET as ROOM_BOOKINGS } from "@/app/api/rooms/[id]/bookings/route";
 import middleware from "@/middleware";
 import { isAccountUsable } from "@/lib/validation";
 
@@ -85,6 +86,27 @@ describe("EXTERNAL reads", () => {
     expect((await SIGNED_IN_SCHEDULE(req("/?date=2026-12-25"))).status).toBe(401);
     expect((await SCHEDULE(req("/?date=2026-12-25"))).status).toBe(200);
     expect((await SCHEDULE(req("/?date=nope"))).status).toBe(400);
+  });
+  it("email addresses typed into a booking are hidden from EXTERNAL only", async () => {
+    const typed = { title: "คุย some.one@utcc.ac.th", description: "[OPF#15@2026-01-02 08:00:00] ติดต่อ a-b@mail.example.com, โทร 1234" };
+    const load = async () => {
+      prisma.booking.findUnique.mockResolvedValue(full(typed));
+      prisma.booking.findMany.mockResolvedValue([full(typed)]);
+      prisma.room.findMany.mockResolvedValue([{ id: "r1", code: "M030401", name: "A", bookings: [full(typed)] }] as any);
+      const [detail, day, room, open] = await Promise.all([
+        GET(req("/"), ctx), SIGNED_IN_SCHEDULE(req("/?date=2026-12-25")), ROOM_BOOKINGS(req("/"), ctx), SCHEDULE(req("/?date=2026-12-25")),
+      ]);
+      return { detail: await detail.json(), day: (await day.json()).rooms[0].bookings[0], room: (await room.json())[0], open: (await open.json()).rooms[0].bookings[0] };
+    };
+    const hidden = { title: "คุย [ซ่อนอีเมล]", description: "[OPF#15@2026-01-02 08:00:00] ติดต่อ [ซ่อนอีเมล], โทร 1234" };
+    const partnerSees = await load();
+    expect(partnerSees.detail).toMatchObject(hidden);
+    expect(partnerSees.day).toMatchObject(hidden);
+    expect(partnerSees.room.title).toBe(hidden.title);
+    expect(partnerSees.open).toMatchObject(typed);
+    as(admin);
+    const staffSees = await load();
+    expect([staffSees.detail, staffSees.day, staffSees.room]).toMatchObject([typed, typed, { title: typed.title }]);
   });
   it("no staff search, booking history or reports", async () => {
     expect((await SEARCH(req("/?q=a"))).status).toBe(403);
