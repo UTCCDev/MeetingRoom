@@ -10,7 +10,7 @@ import Dropdown from "@/app/components/Dropdown";
 import DatePicker from "@/app/components/DatePicker";
 import { SkeletonCards } from "@/app/components/Skeleton";
 import Pagination, { usePagination } from "@/app/components/Pagination";
-import { addDays, formatRange, STATUS_BADGE, STATUS_LABELS, todayKey } from "@/lib/format";
+import { addDays, formatDateTime, formatRange, STATUS_BADGE, STATUS_LABELS, todayKey } from "@/lib/format";
 import { roomPlace } from "@/lib/room-code";
 
 type Person = { id: string; name: string; email: string; department?: { name: string } | null };
@@ -266,6 +266,10 @@ export default function BookingHistoryPage() {
                     <div className="flex gap-2">
                       <dt className="text-ink-subtle flex-none">ผู้เข้าร่วม</dt>
                       <dd className="text-ink tabular-nums">{b.attendees}/{b.room.capacity}</dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="text-ink-subtle flex-none">ทำรายการเมื่อ</dt>
+                      <dd className="text-ink tabular-nums">{formatDateTime(b.createdAt)}</dd>
                     </div>
                     {b.approvedBy && (b.status === "APPROVED" || b.status === "REJECTED") && (
                       <div className="flex gap-2">

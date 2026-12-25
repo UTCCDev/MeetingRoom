@@ -10,7 +10,7 @@ import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { BOOKING_DECIDED_EVENT } from "@/app/components/NotificationBell";
 import { SkeletonCards } from "@/app/components/Skeleton";
 import { useToast } from "@/app/components/Toast";
-import { formatRange, roomLabel, toDateKey } from "@/lib/format";
+import { formatDateTime, formatRange, roomLabel, toDateKey } from "@/lib/format";
 import Pagination, { usePagination } from "@/app/components/Pagination";
 
 interface Booking {
@@ -35,6 +35,7 @@ interface Booking {
   startTime: string;
   endTime: string;
   attendees: number;
+  createdAt: string;
 }
 
 const UNDO_MS = 5000;
@@ -362,6 +363,10 @@ export default function PendingApprovalsPage() {
                           <span className="icon icon--20 text-ink-subtle" aria-hidden="true">location_on</span>
                           {roomLabel(booking.room)}
                         </p>
+                        <p className="flex items-center gap-2 text-body-small text-ink-subtle mt-1 tabular-nums">
+                          <span className="icon icon--20" aria-hidden="true">history</span>
+                          ทำรายการเมื่อ {formatDateTime(booking.createdAt)}
+                        </p>
                       </div>
                     </div>
   
@@ -528,6 +533,10 @@ export default function PendingApprovalsPage() {
                   <p className="flex items-center gap-2">
                     <span className="icon icon--20" aria-hidden="true">location_on</span>
                     {roomLabel(b.room)} · ผู้ขอ {b.user.name}
+                  </p>
+                  <p className="flex items-center gap-2 tabular-nums">
+                    <span className="icon icon--20" aria-hidden="true">history</span>
+                    ทำรายการเมื่อ {formatDateTime(b.createdAt)}
                   </p>
                 </li>
               ))}

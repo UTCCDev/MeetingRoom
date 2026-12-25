@@ -51,6 +51,11 @@ export function formatTime(value: Date | string): string {
   return thaiTime.format(new Date(value));
 }
 
+/** "พฤ. 24 ก.ย. 69 · 10:00 น." — when something happened, e.g. a booking was made. */
+export function formatDateTime(value: Date | string): string {
+  return `${formatDate(value)} · ${formatTime(value)} น.`;
+}
+
 /** "พฤ. 24 ก.ย. 69 · 10:00–11:00" (spans days → "... 10:00 – ศ. 25 ก.ย. 69 11:00") */
 export function formatRange(start: Date | string, end: Date | string): string {
   if (toDateKey(start) === toDateKey(end)) {

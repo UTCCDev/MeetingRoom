@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import BookingProgress from "@/app/components/BookingProgress";
-import { formatDate, formatRange, roomLabel, STATUS_BADGE, STATUS_ICONS, STATUS_LABELS } from "@/lib/format";
+import { formatDateTime, formatRange, roomLabel, STATUS_BADGE, STATUS_ICONS, STATUS_LABELS } from "@/lib/format";
 
 interface Person {
   id: string;
@@ -85,7 +85,7 @@ export function BookingDetailBody({ booking, titleId }: { booking: BookingDetail
       {booking.department && row("apartment", `หน่วยงาน: ${booking.department.name}`)}
       {booking.bookedFor && row("person_add", `ผู้ประสานงาน: ${booking.bookedFor.name}`)}
       {booking.approvedBy && row("verified", `ผู้อนุมัติ: ${booking.approvedBy.name}`)}
-      {booking.createdAt && row("history", `จองเมื่อ ${formatDate(booking.createdAt)}`)}
+      {booking.createdAt && row("history", `ทำรายการเมื่อ ${formatDateTime(booking.createdAt)}`)}
 
       {booking.description && (
         <div className="mt-4 p-3 rounded-sm bg-surface-variant/50 text-body-medium text-ink whitespace-pre-wrap break-words">
