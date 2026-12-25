@@ -9,7 +9,7 @@ import { roomPlace } from "@/lib/room-code";
 
 const placeText = (p: { building: string; floor: string }) =>
   [p.building && `อาคาร ${p.building}`, p.floor && `ชั้น ${p.floor}`].filter(Boolean).join(" ");
-import { approvalRoute, createBookingSchema, firstError, mayBookRoom, normalizeBeneficiary } from "@/lib/validation";
+import { approvalRoute, createBookingSchema, firstError, isExternalRole, mayBookRoom, normalizeBeneficiary, READ_ONLY_ERROR } from "@/lib/validation";
 
 const USER_PUBLIC = { select: { id: true, name: true, email: true } } as const;
 const SERVER_ERROR = "เกิดข้อผิดพลาดที่เซิร์ฟเวอร์ กรุณาลองใหม่";
@@ -71,6 +71,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "ไม่ได้รับอนุญาต" }, { status: 401 });
     }
 
+    if (isExternalRole(booker.role)) {
+      return NextResponse.json({ error: READ_ONLY_ERROR }, { status: 403 });
+    }
+
     const body = await request.json().catch(() => null);
     const parsed = createBookingSchema.safeParse(body ?? {});
 
@@ -85,7 +89,7 @@ export async function POST(request: NextRequest) {
 
     const bookedForId = normalizeBeneficiary(booker.id, data.bookedForId);
     const beneficiary = bookedForId ? await loadActor({ user: { id: bookedForId } }) : null;
-    if (bookedForId && !beneficiary) {
+    if (bookedForId && (!beneficiary || isExternalRole(beneficiary.role))) {
       return NextResponse.json(
         { error: "ไม่พบผู้ประสานงาน หรือบัญชีถูกปิดใช้งาน", field: "bookedForId" },
         { status: 400 }

@@ -21,6 +21,8 @@ model User {
   isPresidentApprover Boolean @default(false) // approves president rooms; ROOM_ADMIN/SYSTEM_ADMIN only
   autoApproveBooking  Boolean @default(false) // bookings by or for this user approve immediately (not president rooms)
   departmentId String?
+  expiresAt DateTime? // EXTERNAL only: the account stops working after this
+  loginCodeSentAt DateTime? // last one-time code, to space out requests
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
@@ -31,6 +33,7 @@ model User {
   bookingsApproved Booking[] @relation("ApprovedBy")
   roomsAsAdmin Room[] // Rooms this user administers
   roomsAsApprover Room[] @relation("RoomApprovers") // extra approvers besides the room admin
+  loginCodes LoginCode[]
 
   @@map("users")
 }
@@ -49,6 +52,23 @@ enum UserRole {
   USER
   ROOM_ADMIN
   SYSTEM_ADMIN
+  EXTERNAL // partner organisation, read-only, signs in with an emailed code
+}
+
+// One-time sign-in codes for EXTERNAL users. Only the HMAC of the code is stored.
+model LoginCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime? // used, or replaced by a newer code
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("login_codes")
 }
 
 // Room model - stores meeting room information

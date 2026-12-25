@@ -8,7 +8,8 @@ import AppHeader from "@/app/components/AppHeader";
 import Dropdown from "@/app/components/Dropdown";
 import { SkeletonCards } from "@/app/components/Skeleton";
 import { useToast } from "@/app/components/Toast";
-import { formatDate } from "@/lib/format";
+import { addDays, formatDate, toDateKey, todayKey } from "@/lib/format";
+import DatePicker from "@/app/components/DatePicker";
 
 interface User {
   id: string;
@@ -16,6 +17,7 @@ interface User {
   name: string;
   role: string;
   active: boolean;
+  expiresAt?: string | null;
   isPresidentApprover?: boolean;
   autoApproveBooking?: boolean;
   departmentId?: string | null;
@@ -31,24 +33,32 @@ const ROLE_LABELS: Record<string, string> = {
   USER: "ผู้ใช้ทั่วไป",
   ROOM_ADMIN: "ผู้ดูแลห้อง",
   SYSTEM_ADMIN: "ผู้ดูแลระบบ",
+  EXTERNAL: "ผู้ใช้ภายนอก",
 };
+
+// Partner accounts stop working on this date unless an admin extends them.
+const DEFAULT_EXPIRY_DAYS = 183;
+const isExpired = (u: User) => u.role === "EXTERNAL" && (!u.expiresAt || new Date(u.expiresAt) <= new Date());
 
 const ROLE_CLASS: Record<string, string> = {
   SYSTEM_ADMIN: "badge--info",
   ROOM_ADMIN: "badge-primary",
   USER: "badge-neutral",
+  EXTERNAL: "badge-pending",
 };
 
 const ROLE_HINTS: Record<string, string> = {
   USER: "จองห้องได้",
   ROOM_ADMIN: "อนุมัติการจองห้องที่ดูแล",
   SYSTEM_ADMIN: "จัดการห้องและผู้ใช้ทั้งหมด",
+  EXTERNAL: "ดูตารางการจองได้อย่างเดียว",
 };
 
 const ROLE_ICONS: Record<string, string> = {
   SYSTEM_ADMIN: "shield_person",
   ROOM_ADMIN: "manage_accounts",
   USER: "person",
+  EXTERNAL: "visibility",
 };
 
 type FormState = {
@@ -58,6 +68,7 @@ type FormState = {
   role: string;
   active: boolean;
   departmentId: string;
+  expiresAt: string; // YYYY-MM-DD, EXTERNAL only
   isPresidentApprover: boolean;
   autoApproveBooking: boolean;
 };
@@ -68,6 +79,7 @@ const EMPTY_FORM: FormState = {
   role: "USER",
   active: true,
   departmentId: "",
+  expiresAt: "",
   isPresidentApprover: false,
   autoApproveBooking: false,
 };
@@ -77,7 +89,9 @@ function validate(form: FormState, isCreate: boolean): Partial<Record<keyof Form
   if (!form.name.trim()) errors.name = "กรุณากรอกชื่อ-สกุล";
   if (!form.email.trim()) errors.email = "กรุณากรอกอีเมล";
   else if (!EMAIL_PATTERN.test(form.email.trim())) errors.email = "รูปแบบอีเมลไม่ถูกต้อง";
-  if (isCreate && !form.password) errors.password = "กรุณากรอกรหัสผ่าน";
+  if (form.role === "EXTERNAL") {
+    if (!form.expiresAt) errors.expiresAt = "กรุณาระบุวันหมดอายุ";
+  } else if (isCreate && !form.password) errors.password = "กรุณากรอกรหัสผ่าน";
   else if (form.password && form.password.length < PASSWORD_MIN_LENGTH) {
     errors.password = `รหัสผ่านต้องมีอย่างน้อย ${PASSWORD_MIN_LENGTH} ตัวอักษร`;
   }
@@ -153,7 +167,7 @@ export default function UsersPage() {
 
   const openCreate = () => {
     setEditing("new");
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, expiresAt: addDays(todayKey(), DEFAULT_EXPIRY_DAYS) });
     setFormErrors({});
     setFormError("");
   };
@@ -167,6 +181,7 @@ export default function UsersPage() {
       role: user.role,
       active: user.active,
       departmentId: user.departmentId || "",
+      expiresAt: user.expiresAt ? toDateKey(user.expiresAt) : "",
       isPresidentApprover: !!user.isPresidentApprover,
       autoApproveBooking: !!user.autoApproveBooking,
     });
@@ -180,6 +195,8 @@ export default function UsersPage() {
     setFormError("");
   };
 
+  const isExternalForm = form.role === "EXTERNAL";
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
@@ -191,7 +208,21 @@ export default function UsersPage() {
     setIsSaving(true);
     try {
       const payload = isCreate
-        ? { name: form.name.trim(), email: form.email.trim(), password: form.password, role: form.role }
+        ? {
+            name: form.name.trim(),
+            email: form.email.trim(),
+            role: form.role,
+            ...(isExternalForm ? { expiresAt: form.expiresAt } : { password: form.password }),
+          }
+        : isExternalForm
+        ? {
+            userId: editing.id,
+            name: form.name.trim(),
+            email: form.email.trim(),
+            active: form.active,
+            // Only when changed, so an expired account can still be edited.
+            ...(form.expiresAt !== (editing.expiresAt ? toDateKey(editing.expiresAt) : "") && { expiresAt: form.expiresAt }),
+          }
         : {
             userId: editing.id,
             name: form.name.trim(),
@@ -214,11 +245,34 @@ export default function UsersPage() {
 
       if (!response.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
 
-      toast(isCreate ? "สร้างผู้ใช้แล้ว" : "บันทึกข้อมูลผู้ใช้แล้ว", { type: "success" });
+      if (isCreate && isExternalForm && !data.inviteSent) {
+        toast("สร้างผู้ใช้แล้ว แต่ส่งอีเมลเชิญไม่สำเร็จ กรุณาตรวจสอบการตั้งค่าอีเมล", { type: "error" });
+      } else {
+        toast(isCreate ? (isExternalForm ? "สร้างผู้ใช้และส่งคำเชิญแล้ว" : "สร้างผู้ใช้แล้ว") : "บันทึกข้อมูลผู้ใช้แล้ว", { type: "success" });
+      }
       setEditing(null);
       fetchUsers();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const resendInvite = async (userId: string) => {
+    setIsSaving(true);
+    setFormError("");
+    try {
+      const response = await fetch("/api/admin/users/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "ส่งคำเชิญไม่สำเร็จ");
+      toast("ส่งคำเชิญแล้ว", { type: "success" });
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "ส่งคำเชิญไม่สำเร็จ");
     } finally {
       setIsSaving(false);
     }
@@ -330,7 +384,12 @@ export default function UsersPage() {
                         {user.department && <div className="text-body-small text-ink-subtle mt-1">{user.department.name}</div>}
                       </td>
                       <td>
-                        {user.active ? (
+                        {user.active && isExpired(user) ? (
+                          <span className="badge-neutral">
+                            <span className="icon icon--20" aria-hidden="true">event_busy</span>
+                            หมดอายุ
+                          </span>
+                        ) : user.active ? (
                           <span className="badge-available">
                             <span className="icon icon--20" aria-hidden="true">check_circle</span>
                             ใช้งาน
@@ -340,6 +399,9 @@ export default function UsersPage() {
                             <span className="icon icon--20" aria-hidden="true">block</span>
                             ปิดบัญชี
                           </span>
+                        )}
+                        {user.role === "EXTERNAL" && user.expiresAt && (
+                          <div className="text-body-small text-ink-subtle mt-1 whitespace-nowrap">ถึง {formatDate(user.expiresAt)}</div>
                         )}
                       </td>
                       <td className="whitespace-nowrap tabular-nums">{formatDate(user.createdAt)}</td>
@@ -427,6 +489,29 @@ export default function UsersPage() {
                 {formErrors.email && <p className="field-error">{formErrors.email}</p>}
               </div>
 
+              {isExternalForm ? (
+              <div>
+                <label htmlFor="user-expires" className="field-label">ใช้งานได้ถึงวันที่ *</label>
+                <DatePicker
+                  id="user-expires"
+                  value={form.expiresAt}
+                  onChange={(v) => updateField("expiresAt", v)}
+                  min={todayKey()}
+                  invalid={!!formErrors.expiresAt}
+                />
+                {formErrors.expiresAt ? (
+                  <p className="field-error">{formErrors.expiresAt}</p>
+                ) : (
+                  <p className="field-hint">ไม่ต้องตั้งรหัสผ่าน ผู้ใช้จะได้รับรหัสทางอีเมลทุกครั้งที่เข้าสู่ระบบ</p>
+                )}
+                {editing !== "new" && (
+                  <button type="button" className="btn-secondary mt-3" disabled={isSaving} onClick={() => resendInvite(editing.id)}>
+                    <span className="icon icon--20" aria-hidden="true">forward_to_inbox</span>
+                    ส่งคำเชิญอีกครั้ง
+                  </button>
+                )}
+              </div>
+              ) : (
               <div>
                 <label htmlFor="user-password" className="field-label">
                   {editing === "new" ? "รหัสผ่าน *" : "รีเซ็ตรหัสผ่าน"}
@@ -447,12 +532,16 @@ export default function UsersPage() {
                   <p className="field-hint">อย่างน้อย {PASSWORD_MIN_LENGTH} ตัวอักษร</p>
                 )}
               </div>
+              )}
 
-              {/* 3 options → radio cards (design.md › Radio button: 2–5 options). */}
+              {/* 4 options → radio cards (design.md › Radio button: 2–5 options). */}
               <fieldset>
                 <legend className="field-label">บทบาท</legend>
                 <div className="radio-group--cards">
-                  {Object.entries(ROLE_LABELS).map(([v, l]) => (
+                  {Object.entries(ROLE_LABELS)
+                    // Staff and partner accounts sign in differently, so an existing account can't switch.
+                    .filter(([v]) => editing === "new" || (v === "EXTERNAL") === (editing.role === "EXTERNAL"))
+                    .map(([v, l]) => (
                     <label key={v} className="radio radio--card">
                       <input
                         type="radio"
@@ -472,7 +561,7 @@ export default function UsersPage() {
                 {isSelf && <p className="field-hint">แก้ไขบทบาทตัวเองไม่ได้</p>}
               </fieldset>
 
-              {editing !== "new" && (
+              {editing !== "new" && !isExternalForm && (
                 <>
                   <div>
                     <label htmlFor="user-department" className="field-label">แผนก</label>

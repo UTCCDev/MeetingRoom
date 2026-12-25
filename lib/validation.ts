@@ -19,7 +19,24 @@ export function canTransition(from: string, to: string): boolean {
   return TRANSITIONS[from]?.includes(to) ?? false;
 }
 
-export type Role = "USER" | "ROOM_ADMIN" | "SYSTEM_ADMIN";
+export type Role = "USER" | "ROOM_ADMIN" | "SYSTEM_ADMIN" | "EXTERNAL";
+
+export const isAdminRole = (role?: string | null): boolean => role === "ROOM_ADMIN" || role === "SYSTEM_ADMIN";
+
+/** EXTERNAL = partner organisation: may look at schedules and bookings, never change anything. */
+export const isExternalRole = (role?: string | null): boolean => role === "EXTERNAL";
+
+export const READ_ONLY_ERROR = "บัญชีนี้ดูข้อมูลได้อย่างเดียว";
+
+/** May this account sign in or keep its session? EXTERNAL accounts need an expiry date in the future. */
+export function isAccountUsable(
+  user: { active: boolean; role: string; expiresAt?: Date | null },
+  now: Date = new Date()
+): boolean {
+  if (user.active === false) return false;
+  if (!isExternalRole(user.role)) return true;
+  return !!user.expiresAt && user.expiresAt > now;
+}
 
 /** The acting user with the flags that decide approval. Load it from the DB (lib/actor.ts), not the JWT. */
 export type Actor = {
@@ -65,6 +82,7 @@ export function approvalRoute(booker: Actor, beneficiary: Actor | null, room: Ro
  * Deciding one's own request is allowed; approvedById records who did it.
  */
 export function canDecide(user: Actor, room: RoomRule): boolean {
+  if (isExternalRole(user.role)) return false;
   if (room.requiresPresidentApproval) return user.isPresidentApprover;
   return (
     user.role === "SYSTEM_ADMIN" ||
@@ -75,6 +93,7 @@ export function canDecide(user: Actor, room: RoomRule): boolean {
 
 /** Prisma room filter matching canDecide: the rooms whose bookings this user may decide. Null = none. */
 export function decidableRoomWhere(user: Actor): { OR: Record<string, unknown>[] } | null {
+  if (isExternalRole(user.role)) return null;
   const OR: Record<string, unknown>[] = [];
   if (user.role === "SYSTEM_ADMIN") OR.push({ requiresPresidentApproval: false });
   else if (user.role === "ROOM_ADMIN") {
@@ -98,7 +117,7 @@ export function canCancel(
   user: Actor,
   booking: { userId: string; bookedForId: string | null; room: RoomRule }
 ): boolean {
-  return canView(user, booking);
+  return !isExternalRole(user.role) && canView(user, booking);
 }
 
 /** Booking for yourself is stored as no beneficiary. */
@@ -106,9 +125,9 @@ export function normalizeBeneficiary(bookerId: string, bookedForId?: string | nu
   return bookedForId && bookedForId !== bookerId ? bookedForId : null;
 }
 
-/** President approval is only for admin roles; a USER never keeps it. */
+/** President approval is only for admin roles; USER and EXTERNAL never keep it. */
 export function presidentFlagFor(role: Role, requested: boolean | undefined, current: boolean): boolean {
-  if (role === "USER") return false;
+  if (!isAdminRole(role)) return false;
   return requested ?? current;
 }
 
@@ -175,6 +194,19 @@ export function isAllowedEmailDomain(email: string): boolean {
   const domain = email.split("@")[1]?.toLowerCase();
   return ALLOWED_EMAIL_DOMAINS.includes("*") || (!!domain && ALLOWED_EMAIL_DOMAINS.includes(domain));
 }
+
+/** Domains that sign in with Microsoft 365. With "*" there is no staff domain to tell apart. */
+export function isStaffEmailDomain(email: string): boolean {
+  return !ALLOWED_EMAIL_DOMAINS.includes("*") && isAllowedEmailDomain(email);
+}
+
+/** "YYYY-MM-DD" → the end of that day in Bangkok; must still be ahead. */
+export const expiryDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "วันหมดอายุไม่ถูกต้อง")
+  .transform((s) => new Date(`${s}T23:59:59+07:00`))
+  .refine((d) => !isNaN(d.getTime()), "วันหมดอายุไม่ถูกต้อง")
+  .refine((d) => d > new Date(), "วันหมดอายุต้องเป็นวันนี้หรือหลังจากนี้");
 
 export const emailSchema = z
   .string({ required_error: "กรุณากรอกอีเมล" })

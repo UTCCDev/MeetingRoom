@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import AppHeader from "@/app/components/AppHeader";
+import { isAdminRole } from "@/lib/validation";
 import DatePicker from "@/app/components/DatePicker";
 import { SkeletonCards } from "@/app/components/Skeleton";
 import { addDays, roomLocation, roomTitle, todayKey } from "@/lib/format";
@@ -89,7 +90,7 @@ export default function UsageReportPage() {
   useEffect(() => {
     if (status === "unauthenticated") {
       router.push(`/auth/login?callbackUrl=${encodeURIComponent(pathname || "/")}`);
-    } else if (status === "authenticated" && role === "USER") {
+    } else if (status === "authenticated" && !isAdminRole(role)) {
       router.push("/");
     }
   }, [status, role, router, pathname]);
@@ -114,7 +115,7 @@ export default function UsageReportPage() {
   }, [from, to]);
 
   useEffect(() => {
-    if (status === "authenticated" && role !== "USER") load();
+    if (status === "authenticated" && isAdminRole(role)) load();
   }, [status, role, load]);
 
   const groups = useMemo(() => buildGroups(rows, view), [rows, view]);

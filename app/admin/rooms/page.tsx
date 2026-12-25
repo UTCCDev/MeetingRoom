@@ -165,7 +165,7 @@ export default function RoomsManagementPage() {
       const response = await fetch("/api/admin/users");
       if (!response.ok) throw new Error("Failed to fetch users");
       const data: User[] = await response.json();
-      setUsers(data.filter((u) => u.role !== "USER" && u.active !== false));
+      setUsers(data.filter((u) => (u.role === "ROOM_ADMIN" || u.role === "SYSTEM_ADMIN") && u.active !== false));
     } catch (err) {
       console.error("Failed to load users:", err);
       setError("โหลดรายชื่อผู้ดูแลห้องไม่สำเร็จ จึงยังเลือกผู้ดูแลห้องไม่ได้ กรุณารีเฟรชหน้า");

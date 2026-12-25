@@ -4,15 +4,28 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import { emailSchema, firstError, nameSchema, passwordSchema, presidentFlagFor } from "@/lib/validation";
+import { randomBytes } from "crypto";
+import { sendExternalInvite } from "@/lib/email";
+import {
+  emailSchema,
+  expiryDateSchema,
+  firstError,
+  isExternalRole,
+  isStaffEmailDomain,
+  nameSchema,
+  passwordSchema,
+  presidentFlagFor,
+} from "@/lib/validation";
 
-const ROLES = ["USER", "ROOM_ADMIN", "SYSTEM_ADMIN"] as const;
+const ROLES = ["USER", "ROOM_ADMIN", "SYSTEM_ADMIN", "EXTERNAL"] as const;
+const STAFF_EMAIL_ERROR = "อีเมลของมหาวิทยาลัยต้องเข้าสู่ระบบด้วย Microsoft 365 ใช้เป็นผู้ใช้ภายนอกไม่ได้";
 const USER_FIELDS = {
   id: true,
   email: true,
   name: true,
   role: true,
   active: true,
+  expiresAt: true,
   isPresidentApprover: true,
   autoApproveBooking: true,
   departmentId: true,
@@ -63,6 +76,7 @@ const updateUserSchema = z.object({
   isPresidentApprover: z.boolean().optional(),
   autoApproveBooking: z.boolean().optional(),
   departmentId: z.string().min(1).nullable().optional(),
+  expiresAt: expiryDateSchema.optional(),
 });
 
 // PUT update a user: role, name, email, password reset, enable/disable
@@ -76,7 +90,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
     }
 
-    const { userId, newRole, name, email, password, active, isPresidentApprover, autoApproveBooking, departmentId } =
+    const { userId, newRole, name, email, password, active, isPresidentApprover, autoApproveBooking, departmentId, expiresAt } =
       parsed.data;
     const isSelf = userId === auth.userId;
 
@@ -98,6 +112,19 @@ export async function PUT(request: NextRequest) {
     }
 
     const finalRole = newRole ?? targetUser.role;
+    const external = isExternalRole(targetUser.role);
+    if (isExternalRole(finalRole) !== external) {
+      return NextResponse.json({ error: "เปลี่ยนบทบาทระหว่างผู้ใช้ภายนอกกับบุคลากรไม่ได้ กรุณาสร้างบัญชีใหม่" }, { status: 400 });
+    }
+    if (external && (password || autoApproveBooking || isPresidentApprover || departmentId)) {
+      return NextResponse.json({ error: "ผู้ใช้ภายนอกดูข้อมูลได้อย่างเดียว ตั้งรหัสผ่าน แผนก หรือสิทธิ์อนุมัติไม่ได้" }, { status: 400 });
+    }
+    if (external && email && isStaffEmailDomain(email)) {
+      return NextResponse.json({ error: STAFF_EMAIL_ERROR }, { status: 400 });
+    }
+    if (!external && expiresAt) {
+      return NextResponse.json({ error: "กำหนดวันหมดอายุได้เฉพาะผู้ใช้ภายนอก" }, { status: 400 });
+    }
     if (isPresidentApprover && finalRole === "USER") {
       return NextResponse.json(
         { error: "สิทธิ์อนุมัติแทนอธิการฯ ให้ได้เฉพาะผู้ดูแลห้องหรือผู้ดูแลระบบ" },
@@ -129,6 +156,11 @@ export async function PUT(request: NextRequest) {
       }
     }
 
+    // A code sent to the old address must not open the account under the new one.
+    if (external && email && email !== targetUser.email) {
+      await prisma.loginCode.deleteMany({ where: { userId } });
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: {
@@ -141,6 +173,7 @@ export async function PUT(request: NextRequest) {
         isPresidentApprover: presidentFlagFor(finalRole, isPresidentApprover, targetUser.isPresidentApprover),
         ...(autoApproveBooking !== undefined && { autoApproveBooking }),
         ...(departmentId !== undefined && { departmentId }),
+        ...(expiresAt && { expiresAt }),
       },
       select: USER_FIELDS,
     });
@@ -155,8 +188,9 @@ export async function PUT(request: NextRequest) {
 const createUserSchema = z.object({
   email: emailSchema,
   name: nameSchema,
-  password: passwordSchema,
+  password: passwordSchema.optional(),
   role: z.enum(ROLES, { errorMap: () => ({ message: "บทบาทไม่ถูกต้อง" }) }).default("USER"),
+  expiresAt: expiryDateSchema.optional(),
 });
 
 // POST create new user (by system admin)
@@ -170,7 +204,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
     }
 
-    const { email, name, password, role } = parsed.data;
+    const { email, name, password, role, expiresAt } = parsed.data;
+    const external = isExternalRole(role);
+
+    if (external && !expiresAt) {
+      return NextResponse.json({ error: "กรุณาระบุวันหมดอายุของบัญชี" }, { status: 400 });
+    }
+    if (external && isStaffEmailDomain(email)) {
+      return NextResponse.json({ error: STAFF_EMAIL_ERROR }, { status: 400 });
+    }
+    if (!external && !password) {
+      return NextResponse.json({ error: "กรุณากรอกรหัสผ่าน" }, { status: 400 });
+    }
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -184,11 +229,18 @@ export async function POST(request: NextRequest) {
       data: {
         email,
         name,
-        password: await bcrypt.hash(password, 10),
+        // EXTERNAL users sign in with emailed codes; the required column gets a hash nobody knows.
+        password: await bcrypt.hash(external ? randomBytes(32).toString("hex") : password!, 10),
         role,
+        ...(external && { expiresAt }),
       },
       select: USER_FIELDS,
     });
+
+    if (external) {
+      const inviteSent = await sendExternalInvite(email, name, expiresAt!);
+      return NextResponse.json({ ...newUser, inviteSent }, { status: 201 });
+    }
 
     return NextResponse.json(newUser, { status: 201 });
   } catch (error) {

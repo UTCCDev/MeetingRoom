@@ -6,7 +6,7 @@ const prisma = vi.hoisted(() => ({
 }));
 const session = vi.hoisted(() => ({ value: { user: { id: "booker" } } as any }));
 const approval = vi.hoisted(() => ({ onBookingApproved: vi.fn(async () => {}), bookingRecipients: vi.fn(() => ["x@utcc.ac.th"]) }));
-const email = vi.hoisted(() => ({ sendBookingNotification: vi.fn(async () => {}) }));
+const email = vi.hoisted(() => ({ sendBookingNotification: vi.fn(async () => {}), sendBookingCancelled: vi.fn(async (..._args: any[]) => {}), sendBookingCancelledToRoomAdmin: vi.fn(async (..._args: any[]) => {}) }));
 
 vi.mock("@/lib/prisma", () => ({ prisma }));
 vi.mock("next-auth", () => ({ getServerSession: vi.fn(async () => session.value) }));
@@ -73,6 +73,36 @@ describe("GET/DELETE /api/bookings/[id]", () => {
     as("ben");
     expect((await DELETE({} as any, ctx)).status).toBe(200);
     expect(prisma.booking.updateMany.mock.calls[0][0].data).toEqual({ status: "CANCELLED" });
+  });
+  it("cancelling emails the people on the booking and says who cancelled", async () => {
+    as("booker");
+    await DELETE({} as any, ctx);
+    as("admin1");
+    await DELETE({} as any, ctx);
+    expect(email.sendBookingCancelled.mock.calls.map((c) => [c[0], c[2], c[3]])).toEqual([
+      [["x@utcc.ac.th"], "ห้อง A", "B"],
+      [["x@utcc.ac.th"], "ห้อง A", "ผู้ดูแลห้อง"],
+    ]);
+  });
+  it.each([
+    ["booker cancels an approved booking", "booker", "APPROVED", "admin1@utcc.ac.th", 1],
+    ["booker cancels a pending request", "booker", "PENDING", "admin1@utcc.ac.th", 0],
+    ["room admin cancels it themselves", "admin1", "APPROVED", "admin1@utcc.ac.th", 0],
+    ["room admin is already a recipient", "booker", "APPROVED", "x@utcc.ac.th", 0],
+  ])("room admin email: %s", async (_name, who, status, adminEmail, times) => {
+    as(who);
+    const b = booking({ status });
+    prisma.booking.findUnique.mockResolvedValue({ ...b, room: { ...b.room, roomAdmin: { email: adminEmail } } });
+    expect((await DELETE({} as any, ctx)).status).toBe(200);
+    expect(email.sendBookingCancelledToRoomAdmin).toHaveBeenCalledTimes(times);
+  });
+  it("still cancels when the email fails, and sends none if already cancelled in parallel", async () => {
+    as("booker");
+    email.sendBookingCancelled.mockRejectedValueOnce(new Error("smtp down"));
+    expect((await DELETE({} as any, ctx)).status).toBe(200);
+    prisma.booking.updateMany.mockResolvedValue({ count: 0 });
+    await DELETE({} as any, ctx);
+    expect(email.sendBookingCancelled).toHaveBeenCalledTimes(1);
   });
   it("room admin can cancel someone's booking in their room", async () => {
     as("admin1");

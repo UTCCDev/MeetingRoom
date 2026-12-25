@@ -18,7 +18,8 @@ interface Props {
   selectedDate: string;
   maxDate: string;
   onPickDate: (date: string) => void;
-  onPickSlot: (date: string, time: string) => void;
+  /** Omit for read-only users: free slots are then not clickable. */
+  onPickSlot?: (date: string, time: string) => void;
 }
 
 type View = "week" | "month";
@@ -213,7 +214,8 @@ function WeekGrid({
   now: number;
   bookingsOn: (day: string) => CalendarBooking[];
   onPickDate: (date: string) => void;
-  onPickSlot: (date: string, time: string) => void;
+  /** Omit for read-only users: free slots are then not clickable. */
+  onPickSlot?: (date: string, time: string) => void;
   onOpenBooking: (id: string) => void;
 }) {
   const minutesFromTop = (iso: string | number, day: string) =>
@@ -290,14 +292,14 @@ function WeekGrid({
                       <button
                         key={slot}
                         type="button"
-                        disabled={past || busy}
-                        onClick={() => onPickSlot(day, slot)}
+                        disabled={past || busy || !onPickSlot}
+                        onClick={() => onPickSlot?.(day, slot)}
                         className={`block w-full border-line ${slot.endsWith(":00") ? "border-t" : "border-t border-dashed border-t-line/60"} ${
-                          past ? "bg-surface-variant/70 cursor-not-allowed" : busy ? "cursor-default" : "hover:bg-success-95 focus-visible:bg-success-95"
+                          past ? "bg-surface-variant/70 cursor-not-allowed" : busy || !onPickSlot ? "cursor-default" : "hover:bg-success-95 focus-visible:bg-success-95"
                         }`}
                         style={{ height: HOUR_PX / 2 }}
-                        aria-label={`${day} ${slot} ${past ? "เลยเวลาแล้ว" : busy ? "ไม่ว่าง" : "ว่าง คลิกเพื่อจอง"}`}
-                        title={past || busy ? undefined : `จอง ${slot}`}
+                        aria-label={`${day} ${slot} ${past ? "เลยเวลาแล้ว" : busy ? "ไม่ว่าง" : onPickSlot ? "ว่าง คลิกเพื่อจอง" : "ว่าง"}`}
+                        title={past || busy || !onPickSlot ? undefined : `จอง ${slot}`}
                       />
                     );
                   })}

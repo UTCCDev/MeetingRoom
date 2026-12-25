@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadActor } from "@/lib/actor";
 import { BOOKING_MAX_DATE } from "@/lib/format";
-import { canCancel } from "@/lib/validation";
+import { isAdminRole, canCancel } from "@/lib/validation";
 
 const PERSON = { select: { id: true, name: true, email: true, department: { select: { name: true } } } } as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   try {
     const actor = await loadActor((await getServerSession(authOptions)) as any);
     if (!actor) return NextResponse.json({ error: "ไม่ได้รับอนุญาต" }, { status: 401 });
-    if (actor.role === "USER") {
+    if (!isAdminRole(actor.role)) {
       return NextResponse.json({ error: "เฉพาะผู้ดูแลห้องหรือผู้ดูแลระบบ" }, { status: 403 });
     }
 

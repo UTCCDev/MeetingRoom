@@ -12,13 +12,14 @@ const ROLE_LABELS: Record<string, string> = {
   USER: "ผู้ใช้ทั่วไป",
   ROOM_ADMIN: "ผู้ดูแลห้อง",
   SYSTEM_ADMIN: "ผู้ดูแลระบบ",
+  EXTERNAL: "ผู้ใช้ภายนอก",
 };
 
-const NAV: { href: string; label: string; icon: string; roles?: string[]; authOnly?: boolean }[] = [
+const NAV: { href: string; label: string; icon: string; roles?: string[]; authOnly?: boolean; staffOnly?: boolean }[] = [
   { href: "/", label: "หน้าแรก", icon: "home" },
   { href: "/rooms", label: "ค้นหาห้อง", icon: "meeting_room" },
-  { href: "/my-bookings", label: "การจองของฉัน", icon: "event_note", authOnly: true },
-  { href: "/schedule", label: "สรุปการใช้ห้อง", icon: "calendar_view_day", authOnly: true },
+  { href: "/my-bookings", label: "การจองของฉัน", icon: "event_note", authOnly: true, staffOnly: true },
+  { href: "/bookings-schedule", label: "สรุปการใช้ห้อง", icon: "calendar_view_day", authOnly: true },
   { href: "/admin/pending-approvals", label: "อนุมัติการจอง", icon: "fact_check", roles: ["ROOM_ADMIN", "SYSTEM_ADMIN"] },
   { href: "/admin/bookings", label: "ประวัติการจอง", icon: "history", roles: ["ROOM_ADMIN", "SYSTEM_ADMIN"] },
   { href: "/admin/reports", label: "รายงานการใช้ห้อง", icon: "bar_chart", roles: ["ROOM_ADMIN", "SYSTEM_ADMIN"] },
@@ -84,7 +85,8 @@ export default function AppHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const user = session?.user as any;
   const role = user?.role as string | undefined;
-  const items = NAV.filter((n) => (!n.roles || (role && n.roles.includes(role))) && (!n.authOnly || !!user));
+  const isExternal = role === "EXTERNAL"; // read-only: no bookings of their own, no notifications
+  const items = NAV.filter((n) => (!n.roles || (role && n.roles.includes(role))) && (!n.authOnly || !!user) && !(n.staffOnly && isExternal));
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname?.startsWith(href + "/");
@@ -364,7 +366,7 @@ export default function AppHeader({
             </div>
           )}
           {/* One bell at a time: the top bar's below 1280px, the sidebar's from 1280px. */}
-          {user?.id && (!SIDEBAR || !isXl) && <NotificationBell userId={user.id} isApprover={isApprover} />}
+          {user?.id && !isExternal && (!SIDEBAR || !isXl) && <NotificationBell userId={user.id} isApprover={isApprover} />}
           {user ? (
             SIDEBAR ? <div className="xl:hidden"><LogoutButton /></div> : <LogoutButton />
           ) : (
@@ -425,7 +427,7 @@ export default function AppHeader({
     </header>
 
       {/* ≥1280px there's no top bar: the bell sits in the top-right corner of the page and scrolls with it. */}
-      {SIDEBAR && isXl && user?.id && (
+      {SIDEBAR && isXl && user?.id && !isExternal && (
         <div className="absolute top-2 right-6 z-30">
           <NotificationBell userId={user.id} isApprover={isApprover} />
         </div>

@@ -4,9 +4,10 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadActor } from "@/lib/actor";
 import { bookingRecipients, onBookingApproved } from "@/lib/booking-approval";
-import { sendBookingNotification } from "@/lib/email";
+import { sendBookingCancelled, sendBookingCancelledToRoomAdmin, sendBookingNotification } from "@/lib/email";
 import { deleteRoomEvent, isRoomCalendarConfigured } from "@/lib/room-calendar";
-import { canCancel, canDecide, canTransition } from "@/lib/validation";
+import { canCancel, canDecide, canTransition, isExternalRole } from "@/lib/validation";
+import { externalBookingView } from "@/lib/external-view";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -27,11 +28,14 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
     const booking = await prisma.booking.findUnique({ where: { id }, include: INCLUDE });
 
-    if (!booking) {
+    // Partners get the same bookings as on the schedule, without staff emails or approval remarks.
+    const visible = booking && isExternalRole(actor.role) ? externalBookingView(booking) : booking;
+
+    if (!visible) {
       return NextResponse.json({ error: "ไม่พบการจองนี้" }, { status: 404 });
     }
 
-    return NextResponse.json(booking);
+    return NextResponse.json(visible);
   } catch (error) {
     console.error("Error fetching booking:", error);
     return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
@@ -140,7 +144,9 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     const booking = await prisma.booking.findUnique({
       where: { id },
       include: {
-        room: { select: { calendarEmail: true, roomAdminId: true, requiresPresidentApproval: true, approvers: { select: { id: true } } } },
+        user: USER_PUBLIC,
+        bookedFor: USER_PUBLIC,
+        room: { select: { name: true, calendarEmail: true, roomAdminId: true, roomAdmin: { select: { email: true } }, requiresPresidentApproval: true, approvers: { select: { id: true } } } },
       },
     });
 
@@ -169,7 +175,7 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    await prisma.booking.updateMany({
+    const { count } = await prisma.booking.updateMany({
       where: { id, status: { in: ["PENDING", "APPROVED"] } },
       data: { status: "CANCELLED" },
     });
@@ -181,6 +187,23 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
         await prisma.booking.update({ where: { id }, data: { graphEventId: null } });
       } catch (calendarError) {
         console.error(`Room calendar removal failed for ${booking.room.calendarEmail}, but booking was cancelled:`, calendarError);
+      }
+    }
+
+    // count is 0 when a parallel request cancelled it first; that one sends the email.
+    if (count > 0) {
+      const cancelledBy =
+        actor.id === booking.userId ? booking.user.name : actor.id === booking.bookedForId ? booking.bookedFor?.name : null;
+      const people = bookingRecipients(booking);
+      const onEmailError = (emailError: unknown) =>
+        console.error("Cancellation email failed, but booking was cancelled:", emailError);
+      sendBookingCancelled(people, booking, booking.room.name, cancelledBy || "ผู้ดูแลห้อง").catch(onEmailError);
+
+      // An approved slot may already be prepared for, so its room admin hears about it too,
+      // unless they cancelled it themselves or already get the email above.
+      const adminEmail = booking.room.roomAdmin?.email;
+      if (booking.status === "APPROVED" && adminEmail && actor.id !== booking.room.roomAdminId && !people.includes(adminEmail)) {
+        sendBookingCancelledToRoomAdmin(adminEmail, booking, booking.room.name, booking.user.name).catch(onEmailError);
       }
     }
 

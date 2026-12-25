@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import Pagination, { usePagination } from "@/app/components/Pagination";
 import AppHeader from "@/app/components/AppHeader";
 import Dropdown from "@/app/components/Dropdown";
@@ -48,6 +49,8 @@ function dayBookingRanges(bookings: Room["bookings"], day: string): string[] {
 }
 
 export default function RoomsPage() {
+  const { data: session } = useSession();
+  const isExternal = (session?.user as any)?.role === "EXTERNAL"; // read-only: no booking wording
   const [rooms, setRooms] = useState<Room[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -394,7 +397,7 @@ export default function RoomsPage() {
   
                   </div>
                   <span className="card__footer px-4 sm:px-6 h-12 flex items-center justify-between text-title-small text-primary">
-                    {window_ ? "จองช่วงเวลานี้" : "ดูรายละเอียดและจอง"}
+                    {isExternal ? "ดูรายละเอียด" : window_ ? "จองช่วงเวลานี้" : "ดูรายละเอียดและจอง"}
                     <span
                       className="icon icon--20 transition-transform duration-100 group-hover:translate-x-1"
                       aria-hidden="true"

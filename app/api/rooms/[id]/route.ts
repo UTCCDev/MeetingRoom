@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkApprovers } from "@/lib/room-approvers";
 import { DUPLICATE_ROOM_CODE_ERROR, isDuplicateRoomCode, roomCodeMismatch, roomSchema } from "@/lib/room-schema";
-import { firstError } from "@/lib/validation";
+import { firstError, isAdminRole } from "@/lib/validation";
 
 // GET a specific room
 export async function GET(
@@ -81,7 +81,7 @@ export async function PUT(
       );
     }
 
-    if (userRole === "USER") {
+    if (!isAdminRole(userRole)) {
       return NextResponse.json(
         { error: "คุณไม่มีสิทธิ์แก้ไขห้องนี้" },
         { status: 403 }
@@ -128,7 +128,7 @@ export async function PUT(
         );
       }
       const newAdmin = await prisma.user.findUnique({ where: { id: roomAdminId } });
-      if (!newAdmin || newAdmin.role === "USER") {
+      if (!newAdmin || !isAdminRole(newAdmin.role)) {
         return NextResponse.json({ error: "ไม่พบผู้ดูแลห้อง" }, { status: 404 });
       }
     }

@@ -102,6 +102,8 @@ export default function RoomDetailPage() {
   const params = useParams();
   const roomId = params?.id as string;
   const { data: session } = useSession();
+  // Partner organisations look at the calendar but never book.
+  const isExternal = (session?.user as any)?.role === "EXTERNAL";
   const [room, setRoom] = useState<Room | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -428,7 +430,7 @@ export default function RoomDetailPage() {
       <div className="max-w-[120rem] mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Room Details */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className={`${isExternal ? "lg:col-span-3" : "lg:col-span-2"} space-y-6`}>
             <div className="card p-0 sm:p-0 overflow-hidden">
               <RoomGallery
                 room={{ id: room.id, name: room.name, capacity: room.capacity, amenities: amenitiesList, image: roomImage(room), photos: roomPhotos(room) }}
@@ -515,7 +517,7 @@ export default function RoomDetailPage() {
                 chooseDate(d);
                 scrollToSchedule();
               }}
-              onPickSlot={pickFromCalendar}
+              onPickSlot={isExternal ? undefined : pickFromCalendar}
             />
 
             {/* Day schedule */}
@@ -547,9 +549,9 @@ export default function RoomDetailPage() {
                 </div>
               </div>
 
-              <p className="text-body-small text-ink-subtle mb-3">
+              {!isExternal && <p className="text-body-small text-ink-subtle mb-3">
                 คลิกช่องแรกเป็นเวลาเริ่ม แล้วคลิกอีกช่องเป็นเวลาสิ้นสุด (แต่ละช่องนับ 1 ชั่วโมงจากเวลานั้น)
-              </p>
+              </p>}
               {/* Slots grouped into morning / afternoon / evening (10 half-hour slots each), so a long
                   run of identical pills becomes three short rows that are easy to scan. */}
               <div className="space-y-5" onMouseLeave={() => setHoverSlot(null)}>
@@ -596,7 +598,7 @@ export default function RoomDetailPage() {
                             <button
                               key={slot}
                               type="button"
-                              disabled={state === "past" || state === "booked"}
+                              disabled={isExternal || state === "past" || state === "booked"}
                               onClick={() => pickSlot(slot)}
                               onMouseEnter={() => setHoverSlot(slot)}
                               onFocus={() => setHoverSlot(slot)}
@@ -630,7 +632,7 @@ export default function RoomDetailPage() {
                 })}
               </div>
               {/* What's picked, its length, and what the next click does. */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-4 min-h-11 px-4 py-2 rounded-sm bg-canvas border border-line" aria-live="polite">
+              {!isExternal && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-4 min-h-11 px-4 py-2 rounded-sm bg-canvas border border-line" aria-live="polite">
                 {startTime && endTime ? (
                   <>
                     <span className="icon icon--20 text-primary" aria-hidden="true">schedule</span>
@@ -648,7 +650,7 @@ export default function RoomDetailPage() {
                   <span className="text-body-small text-ink-subtle">ยังไม่ได้เลือกเวลา</span>
                 )}
                 {rangeNote && <span className="w-full text-body-medium text-on-highlight-container">{rangeNote}</span>}
-              </div>
+              </div>}
 
               <div className="flex flex-wrap gap-x-5 gap-y-2 mt-3 text-body-small text-ink-subtle">
                 <span className="flex items-center gap-2"><span className="w-4 h-4 rounded-xs bg-surface border border-outline" /> ว่าง</span>
@@ -678,7 +680,7 @@ export default function RoomDetailPage() {
           </div>
 
           {/* Booking Form */}
-          <div className="card card--elevated h-fit lg:sticky lg:top-24">
+          {!isExternal && <div className="card card--elevated h-fit lg:sticky lg:top-24">
             <h2 className="flex items-center gap-2 text-headline-small text-ink mb-5">
               <span className="icon icon--24 text-primary" aria-hidden="true">edit_calendar</span>
               จองห้องนี้
@@ -943,7 +945,7 @@ export default function RoomDetailPage() {
               </p>
             </form>
             )}
-          </div>
+          </div>}
         </div>
       </div>
     </div>

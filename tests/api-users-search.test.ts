@@ -28,7 +28,7 @@ describe("GET /api/users/search", () => {
     await call("");
     const args = prisma.user.findMany.mock.calls[0][0];
     expect(args.take).toBe(20);
-    expect(args.where).toEqual({ active: true });
+    expect(args.where).toEqual({ active: true, role: { not: "EXTERNAL" } });
   });
 
   it("a 1-character query filters too", async () => {

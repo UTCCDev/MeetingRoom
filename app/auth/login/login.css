@@ -160,3 +160,23 @@
 .login__back:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); }
 .login__back:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 @media (max-width: 480px) { .login__back { top: 12px; left: 12px; } }
+
+/* Partner organisations: email + one-time code. */
+.login__external { display: flex; flex-direction: column; gap: 12px; }
+.login__divider { display: flex; align-items: center; gap: 12px; font: var(--type-caption); color: var(--color-ink-subtle); }
+.login__divider::before, .login__divider::after { content: ""; flex: 1; height: 1px; background: var(--color-line); }
+.login__label { font: var(--type-label); color: var(--color-ink); margin-bottom: -6px; }
+.login__input {
+  width: 100%; height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--color-ink-subtle); background: var(--color-surface); color: var(--color-ink); font: var(--type-body);
+}
+.login__input:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.login__input--code { text-align: center; letter-spacing: .4em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.login__sent { margin: 0; font: var(--type-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.login .btn--outlined { background: var(--color-surface); color: var(--color-primary); border: 1px solid var(--color-primary); }
+.login .btn--outlined:hover:not(:disabled) { background: var(--color-primary-container); }
+.login .btn--outlined:disabled { border-color: transparent; }
+.login__links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.login__links button { min-height: 44px; padding: 0 4px; border: 0; background: none; font: var(--type-caption); color: var(--color-primary); cursor: pointer; text-decoration: underline; }
+.login__links button:disabled { color: var(--color-ink-subtle); cursor: default; text-decoration: none; }
+.login__links button:focus-visible { outline: var(--focus-ring); border-radius: 6px; }

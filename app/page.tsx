@@ -76,11 +76,53 @@ function TileCard({ t }: { t: Tile }) {
   );
 }
 
+/** Home for partner organisations: they only look, so no booking tiles. */
+function ExternalHome({ name }: { name: string }) {
+  const tiles: Tile[] = [
+    {
+      href: "/bookings-schedule",
+      icon: "calendar_view_day",
+      overline: "สรุปการใช้ห้อง",
+      title: "ดูตารางการจองรายวัน",
+      description: "เลือกวันที่ อาคาร และชั้น แล้วคลิกดูรายละเอียดการจอง",
+      action: "เปิดตาราง",
+      tone: "default",
+    },
+    {
+      href: "/rooms",
+      icon: "meeting_room",
+      overline: "ค้นหาห้อง",
+      title: "ดูห้องและปฏิทินของห้อง",
+      description: "ดูข้อมูลห้อง ที่นั่ง อุปกรณ์ และช่วงเวลาที่มีการจอง",
+      action: "ดูห้องทั้งหมด",
+      tone: "default",
+    },
+  ];
+  return (
+    <div className="min-h-screen flex flex-col bg-surface">
+      <AppHeader />
+      <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10 sm:pt-8 sm:pb-12">
+        <h1 className="text-title-large md:text-headline-small text-ink">สวัสดี, {name}</h1>
+        <p className="text-body-medium text-ink-subtle">บัญชีของคุณดูข้อมูลการจองได้อย่างเดียว</p>
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {tiles.map((t) => (
+            <TileCard key={t.href} t={t} />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
 export default async function Home() {
   const session = await getServerSession(authOptions);
 
   if (!session?.user) {
     return <PublicLanding />;
+  }
+
+  if ((session.user as any).role === "EXTERNAL") {
+    return <ExternalHome name={session.user.name ?? ""} />;
   }
 
   const me = (session.user as any).id as string;

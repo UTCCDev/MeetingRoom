@@ -5,9 +5,13 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import AzureADProvider from "next-auth/providers/azure-ad";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { isAllowedEmailDomain } from "@/lib/validation";
+import { isAccountUsable, isAllowedEmailDomain, isExternalRole } from "@/lib/validation";
+import { verifyLoginCode } from "@/lib/login-code";
 
 const AZURE_AD_ID = "azure-ad";
+
+// EXTERNAL users ask for a new code after this long, however active the session is.
+const EXTERNAL_SESSION_MS = 12 * 60 * 60 * 1000;
 
 // Entra ID shows a GUID "Secret ID" next to the secret "Value"; only the Value works.
 if (/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(process.env.AZURE_AD_CLIENT_SECRET?.trim() || "")) {
@@ -76,7 +80,8 @@ export const authOptions: NextAuthOptions = {
         const passwordMatch =
           !!user && (await bcrypt.compare(credentials.password, user.password));
 
-        if (!user || !passwordMatch || user.active === false) {
+        // EXTERNAL users only sign in with an emailed code.
+        if (!user || !passwordMatch || isExternalRole(user.role) || !isAccountUsable(user)) {
           throw new Error("Invalid credentials");
         }
 
@@ -86,6 +91,20 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
         };
+      },
+    }),
+    CredentialsProvider({
+      id: "email-otp",
+      name: "Email code",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        code: { label: "Code", type: "text" },
+      },
+      async authorize(credentials) {
+        const user = await verifyLoginCode(credentials?.email ?? "", credentials?.code ?? "");
+        // Same error whatever went wrong, so it can't be used to probe accounts.
+        if (!user) throw new Error("Invalid code");
+        return { id: user.id, email: user.email, name: user.name, role: user.role };
       },
     }),
     ...microsoftProvider,
@@ -98,13 +117,13 @@ export const authOptions: NextAuthOptions = {
       if (!email || !isAllowedEmailDomain(email)) return false;
 
       const dbUser = await findOrCreateSsoUser(email, user.name ?? "");
-      return dbUser.active !== false;
+      return isAccountUsable(dbUser);
     },
     async jwt({ token, user, account }) {
       // The Microsoft profile id is not our user id; swap in the local account.
       if (user && account?.provider === AZURE_AD_ID) {
         const dbUser = await prisma.user.findUnique({ where: { email: user.email! } });
-        if (!dbUser || dbUser.active === false) return {} as typeof token;
+        if (!dbUser || !isAccountUsable(dbUser)) return {} as typeof token;
         token.id = dbUser.id;
         token.role = dbUser.role;
         token.name = dbUser.name;
@@ -115,6 +134,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = (user as any).role;
+        token.signedInAt = Date.now();
         return token;
       }
 
@@ -124,7 +144,10 @@ export const authOptions: NextAuthOptions = {
         const current = await prisma.user.findUnique({
           where: { id: token.id as string },
         });
-        if (!current || current.active === false) return {} as typeof token;
+        if (!current || !isAccountUsable(current)) return {} as typeof token;
+        if (isExternalRole(current.role) && Date.now() - Number(token.signedInAt ?? 0) > EXTERNAL_SESSION_MS) {
+          return {} as typeof token;
+        }
         token.role = current.role;
         token.name = current.name;
         token.email = current.email;

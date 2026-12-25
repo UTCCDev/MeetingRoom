@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import AppHeader from "@/app/components/AppHeader";
 
-type Role = "USER" | "ROOM_ADMIN" | "SYSTEM_ADMIN";
+type Role = "USER" | "ROOM_ADMIN" | "SYSTEM_ADMIN" | "EXTERNAL";
 
 interface Topic {
   id: string;
@@ -126,11 +126,41 @@ const SECTIONS: Section[] = [
         img: "/manual/schedule.png",
         icon: "calendar_view_day",
         title: "ดูสรุปการใช้ห้องรายวัน",
-        href: "/schedule",
+        href: "/bookings-schedule",
         steps: [
           "ไปที่เมนู “สรุปการใช้ห้อง”",
           "เลือก “วันที่” “อาคาร” และ “ชั้น” ระบบจะจำตัวเลือกไว้ในเครื่องนี้",
+          "คลิกหัวข้อการจองเพื่อดูรายละเอียด",
         ],
+      },
+    ],
+  },
+  {
+    key: "external",
+    label: "ดูตารางการจอง",
+    roles: ["EXTERNAL"],
+    topics: [
+      {
+        id: "external-login",
+        icon: "login",
+        title: "เข้าสู่ระบบด้วยรหัสทางอีเมล",
+        steps: [
+          "ที่หน้าเข้าสู่ระบบ กรอกอีเมลที่ได้รับเชิญในส่วน “บุคคลภายนอก” แล้วกด “ขอรหัส”",
+          "เปิดอีเมล นำรหัส 6 หลักมากรอก แล้วกด “เข้าสู่ระบบ”",
+        ],
+        tip: "รหัสใช้ได้ครั้งเดียวภายใน 10 นาที ถ้าไม่พบอีเมล ให้ดูในโฟลเดอร์จดหมายขยะ",
+      },
+      {
+        id: "external-schedule",
+        icon: "calendar_view_day",
+        title: "ดูตารางและรายละเอียดการจอง",
+        href: "/bookings-schedule",
+        steps: [
+          "ไปที่เมนู “สรุปการใช้ห้อง”",
+          "เลือก “วันที่” “อาคาร” และ “ชั้น”",
+          "คลิกหัวข้อการจองเพื่อดูรายละเอียด",
+        ],
+        tip: "บัญชีนี้ดูข้อมูลได้อย่างเดียว ถ้าต้องการจองห้อง ให้ติดต่อผู้ประสานงานของมหาวิทยาลัย",
       },
     ],
   },
@@ -288,7 +318,7 @@ const SECTIONS: Section[] = [
   },
 ];
 
-const ROLE_NAMES: Record<Role, string> = { USER: "ผู้ใช้ทั่วไป", ROOM_ADMIN: "ผู้ดูแลห้อง", SYSTEM_ADMIN: "ผู้ดูแลระบบ" };
+const ROLE_NAMES: Record<Role, string> = { USER: "ผู้ใช้ทั่วไป", ROOM_ADMIN: "ผู้ดูแลห้อง", SYSTEM_ADMIN: "ผู้ดูแลระบบ", EXTERNAL: "ผู้ใช้ภายนอก" };
 
 /** Print-only copy of the manual (Export PDF): cover, contents, then every section for the role. */
 function PrintManual({ sections, role }: { sections: Section[]; role: Role }) {
@@ -541,10 +571,10 @@ export default function ManualPage() {
             />
             </div>
             {/* Pre-built PDF for this role (the print layout below, built by scripts/manual-screenshots/pdf.js). */}
-            <a href="/api/manual/pdf" download className="btn-secondary flex-none" title={`ดาวน์โหลดคู่มือ${ROLE_NAMES[role]}เป็น PDF`}>
+            {role !== "EXTERNAL" && <a href="/api/manual/pdf" download className="btn-secondary flex-none" title={`ดาวน์โหลดคู่มือ${ROLE_NAMES[role]}เป็น PDF`}>
               <span className="icon icon--20" aria-hidden="true">download</span>
               <span className="hidden sm:inline">ดาวน์โหลด PDF</span>
-            </a>
+            </a>}
           </div>
         </div>
 

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DUPLICATE_ROOM_CODE_ERROR, isDuplicateRoomCode, roomCodeMismatch, roomSchema } from "@/lib/room-schema";
-import { firstError } from "@/lib/validation";
+import { firstError, isAdminRole } from "@/lib/validation";
 import { defaultRequiresPresidentApproval } from "@/lib/room-code";
 import { checkApprovers } from "@/lib/room-approvers";
 
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       where: { id: roomAdminId },
     });
 
-    if (!roomAdmin || roomAdmin.role === "USER") {
+    if (!roomAdmin || !isAdminRole(roomAdmin.role)) {
       return NextResponse.json(
         { error: "\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1c\u0e39\u0e49\u0e14\u0e39\u0e41\u0e25\u0e2b\u0e49\u0e2d\u0e07" },
         { status: 404 }
