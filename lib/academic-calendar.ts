@@ -22,6 +22,9 @@ export type SessionPattern = {
   instructor?: string | null;
   facultyName?: string | null;
   enrollSeat?: number | null;
+  /** Block course: taught only from startDate to endDate (inclusive, @db.Date). */
+  startDate?: Date | null;
+  endDate?: Date | null;
 };
 export type Interval = { start: Date; end: Date };
 export type ClassOccurrence = SessionPattern & Interval;
@@ -88,8 +91,17 @@ export function expandClassSessions(
   for (const p of patterns) {
     const s = byId.get(p.semesterId);
     if (!s) continue;
-    const first = Math.max(dayStart(s.startDate).getTime(), dayStart(new Date(from.getTime() + BKK_OFFSET_MS)).getTime());
-    const last = Math.min(dayEndExclusive(s.endDate).getTime(), to.getTime());
+    // Block courses run only within their own date range inside the semester.
+    const first = Math.max(
+      dayStart(s.startDate).getTime(),
+      p.startDate ? dayStart(p.startDate).getTime() : 0,
+      dayStart(new Date(from.getTime() + BKK_OFFSET_MS)).getTime()
+    );
+    const last = Math.min(
+      dayEndExclusive(s.endDate).getTime(),
+      p.endDate ? dayEndExclusive(p.endDate).getTime() : Infinity,
+      to.getTime()
+    );
     for (let day = first; day < last; day += DAY_MS) {
       // Bangkok weekday of this day start
       if (new Date(day + BKK_OFFSET_MS).getUTCDay() !== p.weekday) continue;

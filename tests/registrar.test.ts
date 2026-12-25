@@ -6,6 +6,7 @@ const prisma = vi.hoisted(() => {
     room: { findMany: vi.fn(), update: vi.fn() },
     classSession: { deleteMany: vi.fn(), createMany: vi.fn(), count: vi.fn(async () => 5) },
     booking: { findMany: vi.fn() },
+    courseDateRange: { findMany: vi.fn(async () => []) },
   };
   p.$transaction = vi.fn(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(p)));
   return p;
@@ -129,5 +130,22 @@ describe("cross-listed classes", () => {
     const data = prisma.classSession.createMany.mock.calls[0][0].data;
     expect(data).toHaveLength(3);
     expect(data.map((d: { courseCode: string }) => d.courseCode)).toEqual(["GE072", "GE5072", "BL201"]);
+  });
+});
+
+describe("syncTimetable block courses", () => {
+  it("narrows matching sessions to the saved date range, exact section first", async () => {
+    const jan12 = new Date("2026-07-01T00:00:00Z");
+    const jan22 = new Date("2026-07-10T00:00:00Z");
+    prisma.courseDateRange.findMany.mockResolvedValueOnce([
+      { courseCode: "AC914", section: null, startDate: new Date("2026-08-01T00:00:00Z"), endDate: new Date("2026-08-10T00:00:00Z") },
+      { courseCode: "AC914", section: 2, startDate: jan12, endDate: jan22 },
+    ]);
+    const r = await syncTimetable("s1", okFetch([row(), row({ SECTION: 2 }), row({ COURSECODE: "BA103" })]));
+    const data = prisma.classSession.createMany.mock.calls[0][0].data;
+    expect(data.find((d: any) => d.section === 2)).toMatchObject({ startDate: jan12, endDate: jan22 });
+    expect(data.find((d: any) => d.courseCode === "AC914" && d.section === 1).startDate.toISOString()).toBe("2026-08-01T00:00:00.000Z");
+    expect(data.find((d: any) => d.courseCode === "BA103")).toMatchObject({ startDate: null, endDate: null });
+    expect(r.blockCourses).toBe(2);
   });
 });

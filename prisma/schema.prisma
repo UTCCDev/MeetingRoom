@@ -12,36 +12,36 @@ datasource db {
 
 // User model - stores employee information
 model User {
-  id        String     @id @default(cuid())
-  email     String     @unique
-  name      String
-  password  String
-  role      UserRole   @default(USER)
-  active    Boolean    @default(true) // false = account disabled, cannot sign in
-  isPresidentApprover Boolean @default(false) // approves president rooms; ROOM_ADMIN/SYSTEM_ADMIN only
-  autoApproveBooking  Boolean @default(false) // bookings by or for this user approve immediately (not president rooms)
-  departmentId String?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id                  String   @id @default(cuid())
+  email               String   @unique
+  name                String
+  password            String
+  role                UserRole @default(USER)
+  active              Boolean  @default(true) // false = account disabled, cannot sign in
+  isPresidentApprover Boolean  @default(false) // approves president rooms; ROOM_ADMIN/SYSTEM_ADMIN only
+  autoApproveBooking  Boolean  @default(false) // bookings by or for this user approve immediately (not president rooms)
+  departmentId        String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   // Relations
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  bookings  Booking[]  @relation("BookedBy")
-  bookingsFor Booking[] @relation("BookedFor")
-  bookingsApproved Booking[] @relation("ApprovedBy")
-  roomsAsAdmin Room[] // Rooms this user administers
-  roomsAsApprover Room[] @relation("RoomApprovers") // extra approvers besides the room admin
-  closuresCreated RoomClosure[] @relation("ClosuresCreated")
+  department       Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  bookings         Booking[]     @relation("BookedBy")
+  bookingsFor      Booking[]     @relation("BookedFor")
+  bookingsApproved Booking[]     @relation("ApprovedBy")
+  roomsAsAdmin     Room[] // Rooms this user administers
+  roomsAsApprover  Room[]        @relation("RoomApprovers") // extra approvers besides the room admin
+  closuresCreated  RoomClosure[] @relation("ClosuresCreated")
 
   @@map("users")
 }
 
 model Department {
-  id    String @id @default(cuid())
-  name  String @unique
-  users User[]
+  id       String    @id @default(cuid())
+  name     String    @unique
+  users    User[]
   bookings Booking[]
-  rooms Room[] @relation("RoomDepartments") // rooms restricted to a list of departments
+  rooms    Room[]    @relation("RoomDepartments") // rooms restricted to a list of departments
 
   @@map("departments")
 }
@@ -54,34 +54,34 @@ enum UserRole {
 
 // Room model - stores meeting room information
 model Room {
-  id          String   @id @default(cuid())
-  code        String?  @unique // e.g. M030401 = type prefix + building(2) + floor(2) + room(2), see lib/room-code.ts
-  roomType    RoomType @default(MEETING)
-  roomNumber  String? // room number within the floor, 2 digits in the code
-  name        String
-  description String?  @db.Text
-  capacity    Int
-  pricePerHour Int     @default(500) // Thai baht per hour, mock pricing editable later
-  image       String?
-  amenities   Json? // JSON array of amenities
-  photos      Json? // { [shot]: url } real photos of seating, screen, whiteboard, etc.
-  calendarEmail String? // Room mailbox (e.g. room_241500@utcc.ac.th) synced via Microsoft Graph on approval
-  roomAdminId String
-  status      Boolean  @default(true) // true = active, false = inactive
-  requiresPresidentApproval Boolean @default(false) // e.g. ห้องไทรทอง, building 24 floor 8
-  bookable    Boolean  @default(true) // false = room stays visible but cannot be booked
-  registrarRoomCode String? @unique // ROOMCODE in the registrar timetable API, e.g. "21401"
-  autoApprove Boolean @default(false) // true = bookings are approved immediately; false = room admin must approve. Ignored for president rooms
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                        String   @id @default(cuid())
+  code                      String?  @unique // e.g. M030401 = type prefix + building(2) + floor(2) + room(2), see lib/room-code.ts
+  roomType                  RoomType @default(MEETING)
+  roomNumber                String? // room number within the floor, 2 digits in the code
+  name                      String
+  description               String?  @db.Text
+  capacity                  Int
+  pricePerHour              Int      @default(500) // Thai baht per hour, mock pricing editable later
+  image                     String?
+  amenities                 Json? // JSON array of amenities
+  photos                    Json? // { [shot]: url } real photos of seating, screen, whiteboard, etc.
+  calendarEmail             String? // Room mailbox (e.g. room_241500@utcc.ac.th) synced via Microsoft Graph on approval
+  roomAdminId               String
+  status                    Boolean  @default(true) // true = active, false = inactive
+  requiresPresidentApproval Boolean  @default(false) // e.g. ห้องไทรทอง, building 24 floor 8
+  bookable                  Boolean  @default(true) // false = room stays visible but cannot be booked
+  registrarRoomCode         String?  @unique // ROOMCODE in the registrar timetable API, e.g. "21401"
+  autoApprove               Boolean  @default(false) // true = bookings are approved immediately; false = room admin must approve. Ignored for president rooms
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
 
   // Relations
-  roomAdmin   User     @relation(fields: [roomAdminId], references: [id], onDelete: Cascade)
-  approvers   User[]   @relation("RoomApprovers") // may also approve bookings in this room
-  allowedDepartments Department[] @relation("RoomDepartments") // empty = any department may book
-  bookings    Booking[]
-  closures    RoomClosure[]
-  classSessions ClassSession[]
+  roomAdmin          User           @relation(fields: [roomAdminId], references: [id], onDelete: Cascade)
+  approvers          User[]         @relation("RoomApprovers") // may also approve bookings in this room
+  allowedDepartments Department[]   @relation("RoomDepartments") // empty = any department may book
+  bookings           Booking[]
+  closures           RoomClosure[]
+  classSessions      ClassSession[]
 
   @@map("rooms")
 }
@@ -95,18 +95,19 @@ enum RoomType {
 
 // Academic term set by system admins; classroom booking opens startDate + 14 days.
 model Semester {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   acadYear       Int
   semester       Int
-  startDate      DateTime @db.Date
-  endDate        DateTime @db.Date // inclusive
+  startDate      DateTime  @db.Date
+  endDate        DateTime  @db.Date // inclusive
   lastSyncAt     DateTime?
   lastSyncReport Json?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  examPeriods   ExamPeriod[]
-  classSessions ClassSession[]
+  examPeriods      ExamPeriod[]
+  classSessions    ClassSession[]
+  courseDateRanges CourseDateRange[]
 
   @@unique([acadYear, semester])
   @@map("semesters")
@@ -126,7 +127,7 @@ model ExamPeriod {
 
 // Weekly class from the registrar timetable; expanded to dates in lib/academic-calendar.ts.
 model ClassSession {
-  id          String  @id @default(cuid())
+  id          String    @id @default(cuid())
   semesterId  String
   roomId      String
   weekday     Int // 0 = Sunday
@@ -138,12 +139,31 @@ model ClassSession {
   instructor  String?
   enrollSeat  Int?
   facultyName String?
+  // Block courses: taught only within this date range (null = the whole semester).
+  startDate   DateTime? @db.Date
+  endDate     DateTime? @db.Date
 
   semester Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
   room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@index([roomId])
   @@map("class_sessions")
+}
+
+// Block course (module) dates entered by the admin. The registrar API lists these courses
+// for the whole semester; every sync narrows matching sessions to this range.
+model CourseDateRange {
+  id         String   @id @default(cuid())
+  semesterId String
+  courseCode String
+  section    Int? // null = every section of the course
+  startDate  DateTime @db.Date
+  endDate    DateTime @db.Date // inclusive
+
+  semester Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+
+  @@index([semesterId])
+  @@map("course_date_ranges")
 }
 
 // Room closed for repair; blocks booking for whole days.
@@ -164,31 +184,31 @@ model RoomClosure {
 
 // Booking model - stores booking information
 model Booking {
-  id            String        @id @default(cuid())
-  userId        String
-  roomId        String
-  title         String
-  description   String?       @db.Text
-  attendees     Int
-  startTime     DateTime
-  endTime       DateTime
-  status        BookingStatus @default(PENDING)
+  id              String        @id @default(cuid())
+  userId          String
+  roomId          String
+  title           String
+  description     String?       @db.Text
+  attendees       Int
+  startTime       DateTime
+  endTime         DateTime
+  status          BookingStatus @default(PENDING)
   rejectionReason String?
-  graphEventId  String? // Microsoft Graph calendar event id in the room mailbox, set when approved
-  bookedForId   String? // coordinator (ผู้ประสานงาน) when not the booker; null = the booker
-  departmentId  String? // department the booking is for (จองสำหรับหน่วยงาน)
-  approvedById  String?
-  autoApproved  Boolean       @default(false)
-  decisionNote  String?       @db.Text
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  graphEventId    String? // Microsoft Graph calendar event id in the room mailbox, set when approved
+  bookedForId     String? // coordinator (ผู้ประสานงาน) when not the booker; null = the booker
+  departmentId    String? // department the booking is for (จองสำหรับหน่วยงาน)
+  approvedById    String?
+  autoApproved    Boolean       @default(false)
+  decisionNote    String?       @db.Text
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   // Relations
-  user          User          @relation("BookedBy", fields: [userId], references: [id], onDelete: Cascade)
-  bookedFor     User?         @relation("BookedFor", fields: [bookedForId], references: [id], onDelete: SetNull)
-  approvedBy    User?         @relation("ApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  room          Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  department    Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  user       User        @relation("BookedBy", fields: [userId], references: [id], onDelete: Cascade)
+  bookedFor  User?       @relation("BookedFor", fields: [bookedForId], references: [id], onDelete: SetNull)
+  approvedBy User?       @relation("ApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  room       Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
   @@map("bookings")
 }

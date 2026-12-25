@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import MarqueeText from "@/app/components/MarqueeText";
 import { BookingDetailDialog } from "@/app/components/BookingDetails";
+import { BlockDetailDialog } from "@/app/components/BlockDetailDialog";
+import type { ClassDetail } from "@/lib/room-blocks";
 import { addDays, bangkokISO, formatTime, TIME_SLOTS, todayKey } from "@/lib/format";
 
 export interface CalendarBooking {
@@ -13,6 +15,7 @@ export interface CalendarBooking {
   status: string;
   /** Absent for real bookings; class / exam / closure blocks are read-only. */
   kind?: "class" | "exam" | "closure";
+  classes?: ClassDetail[];
 }
 
 interface Props {
@@ -75,7 +78,7 @@ function hoursLabel(mins: number): string {
 export default function RoomCalendar({ bookings, selectedDate, maxDate, onPickDate, onPickSlot }: Props) {
   const today = todayKey();
   const [view, setView] = useState<View>("week");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [open, setOpen] = useState<CalendarBooking | null>(null);
   const [cursor, setCursor] = useState(selectedDate);
   // Re-render every minute so the "now" line and past shading stay current.
   const [now, setNow] = useState(() => Date.now());
@@ -170,7 +173,7 @@ export default function RoomCalendar({ bookings, selectedDate, maxDate, onPickDa
           bookingsOn={bookingsOn}
           onPickDate={onPickDate}
           onPickSlot={onPickSlot}
-          onOpenBooking={setOpenId}
+          onOpenBooking={setOpen}
         />
       ) : (
         <MonthGrid
@@ -181,11 +184,12 @@ export default function RoomCalendar({ bookings, selectedDate, maxDate, onPickDa
           now={now}
           bookingsOn={bookingsOn}
           onPickDate={onPickDate}
-          onOpenBooking={setOpenId}
+          onOpenBooking={setOpen}
         />
       )}
 
-      <BookingDetailDialog bookingId={openId} onClose={() => setOpenId(null)} />
+      <BookingDetailDialog bookingId={open && !open.kind ? open.id : null} onClose={() => setOpen(null)} />
+      <BlockDetailDialog block={open?.kind ? open : null} onClose={() => setOpen(null)} />
 
       <div className="flex flex-wrap gap-x-5 gap-y-2 mt-4 text-body-small text-ink-subtle">
         <span className="flex items-center gap-2"><span className="w-4 h-4 rounded-xs bg-success-95 border border-success-80" /> ว่าง</span>
@@ -216,7 +220,7 @@ function WeekGrid({
   bookingsOn: (day: string) => CalendarBooking[];
   onPickDate: (date: string) => void;
   onPickSlot: (date: string, time: string) => void;
-  onOpenBooking: (id: string) => void;
+  onOpenBooking: (b: CalendarBooking) => void;
 }) {
   const minutesFromTop = (iso: string | number, day: string) =>
     (new Date(iso).getTime() - new Date(bangkokISO(day, DAY_FROM)).getTime()) / 60000;
@@ -330,11 +334,11 @@ function WeekGrid({
                     const style = { top: (top / 60) * HOUR_PX + 1, height: height - 2 };
                     const tip = `${formatTime(b.startTime)}–${formatTime(b.endTime)} ${label}`;
                     // Titles are only sent to signed-in users, so only those blocks open the details popup.
-                    return b.title && !b.kind ? (
+                    return b.title ? (
                       <button
                         key={b.id}
                         type="button"
-                        onClick={() => onOpenBooking(b.id)}
+                        onClick={() => onOpenBooking(b)}
                         className={`${box} text-left hover:shadow-md hover:z-10 focus-visible:z-10 transition-shadow`}
                         style={style}
                         title={tip}
@@ -383,7 +387,7 @@ function MonthGrid({
   now: number;
   bookingsOn: (day: string) => CalendarBooking[];
   onPickDate: (date: string) => void;
-  onOpenBooking: (id: string) => void;
+  onOpenBooking: (b: CalendarBooking) => void;
 }) {
   const gridStart = startOfWeek(monthStart);
   const month = monthStart.slice(0, 7);
@@ -446,7 +450,13 @@ function MonthGrid({
                   <span className="hidden sm:flex flex-col gap-0.5 mt-0.5">
                     {dayBookings.slice(0, 2).map((b) => {
                       const cls = `rounded-xs px-1 text-label-small font-normal tabular-nums border-l-2 ${
-                        b.status === "APPROVED" ? "bg-primary-container border-primary" : "bg-highlight-container border-highlight"
+                        b.kind
+                          ? b.kind === "class"
+                            ? "bg-neutral-90 border-neutral-50"
+                            : "bg-error-container border-error"
+                          : b.status === "APPROVED"
+                          ? "bg-primary-container border-primary"
+                          : "bg-highlight-container border-highlight"
                       }`;
                       const text = `${formatTime(b.startTime)} ${b.title || "จองแล้ว"}`;
                       // The cell itself is a button, so the item is a span with link-like behaviour.
@@ -460,13 +470,13 @@ function MonthGrid({
                           title={text}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onOpenBooking(b.id);
+                            onOpenBooking(b);
                           }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
                               e.stopPropagation();
-                              onOpenBooking(b.id);
+                              onOpenBooking(b);
                             }
                           }}
                         >

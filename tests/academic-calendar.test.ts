@@ -154,3 +154,13 @@ describe("groupClasses", () => {
     expect(g[0].end).toEqual(at(17, 55));
   });
 });
+
+describe("block course sessions", () => {
+  it("expandClassSessions keeps only days inside the course's own range", () => {
+    const block = { ...monClass, startDate: d("2026-07-06"), endDate: d("2026-07-13") };
+    const out = expandClassSessions([block], [sem], bkk("2026-06-01T00:00"), bkk("2026-11-01T00:00"));
+    expect(out.map((o) => o.start.toISOString())).toEqual(
+      ["2026-07-06T08:30", "2026-07-13T08:30"].map((s) => bkk(s).toISOString())
+    );
+  });
+});

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendClassConflictNotice } from "@/lib/email";
 import { expandClassSessions, type SemesterInfo, type SessionPattern } from "@/lib/academic-calendar";
+import { findCourseRange } from "@/lib/block-course";
 
 // Registrar timetable API: one row = one weekly class period.
 export const REGISTRAR_TIMETABLE_URL =
@@ -55,6 +56,8 @@ export type SyncReport = {
   unmatched: { roomCode: string; rows: number }[];
   conflicts: { bookingId: string; roomId: string; title: string; startTime: string; courseCode: string; section: number }[];
   capacityFilled: string[];
+  /** Sessions narrowed to a block-course date range. */
+  blockCourses?: number;
 };
 
 /** Replaces the semester's class sessions with the registrar's current timetable. */
@@ -77,12 +80,13 @@ export async function syncTimetable(
     where: { registrarRoomCode: { not: null } },
     select: { id: true, registrarRoomCode: true, capacity: true, roomAdmin: { select: { email: true } } },
   });
+  const ranges = await prisma.courseDateRange.findMany({ where: { semesterId } });
   const roomByCode = new Map(rooms.map((r: any) => [r.registrarRoomCode as string, r]));
 
   let skipped = 0;
   const unmatched = new Map<string, number>();
   const maxSeat = new Map<string, number>();
-  const data: (Omit<TimetableRow, "roomCode"> & { semesterId: string; roomId: string })[] = [];
+  const data: (Omit<TimetableRow, "roomCode"> & { semesterId: string; roomId: string; startDate: Date | null; endDate: Date | null })[] = [];
   const byKey = new Map<string, (typeof data)[number]>();
   for (const raw of json.data) {
     const row = parseTimetableRow(raw);
@@ -108,7 +112,8 @@ export async function syncTimetable(
         same.instructor = (same.instructor ? `${same.instructor}, ${row.instructor}` : row.instructor).slice(0, 190);
       continue;
     }
-    const session = { ...rest, semesterId, roomId: room.id };
+    const range = findCourseRange(ranges, row.courseCode, row.section);
+    const session = { ...rest, semesterId, roomId: room.id, startDate: range?.startDate ?? null, endDate: range?.endDate ?? null };
     byKey.set(key, session);
     data.push(session);
     if (row.enrollSeat) maxSeat.set(room.id, Math.max(maxSeat.get(room.id) ?? 0, row.enrollSeat));
@@ -168,6 +173,7 @@ export async function syncTimetable(
     unmatched: [...unmatched].map(([roomCode, rows]) => ({ roomCode, rows })).sort((a, b) => b.rows - a.rows),
     conflicts,
     capacityFilled,
+    blockCourses: data.filter((d) => d.startDate).length,
   };
   await prisma.semester.update({ where: { id: semesterId }, data: { lastSyncAt: new Date(), lastSyncReport: report as any } });
   return report;

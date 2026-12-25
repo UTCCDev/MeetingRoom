@@ -10,6 +10,16 @@ export type RoomBlock = {
   startTime: string;
   endTime: string;
   status: "BLOCKED";
+  /** Class blocks: every class in the period (combined classes share one block). */
+  classes?: ClassDetail[];
+};
+export type ClassDetail = {
+  courseCode: string;
+  courseName: string;
+  section: number;
+  instructor: string | null;
+  facultyName: string | null;
+  enrollSeat: number | null;
 };
 
 const DAY = 86_400_000;
@@ -34,6 +44,14 @@ export async function roomBlocks(room: { id: string; roomType: string }, from: D
       startTime: g.start.toISOString(),
       endTime: g.end.toISOString(),
       status: "BLOCKED",
+      classes: g.items.map((i) => ({
+        courseCode: i.courseCode,
+        courseName: i.courseName ?? "",
+        section: i.section,
+        instructor: i.instructor ?? null,
+        facultyName: i.facultyName ?? null,
+        enrollSeat: i.enrollSeat ?? null,
+      })),
     });
   }
   for (const s of semesters) {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import AppHeader from "@/app/components/AppHeader";
 import { useToast } from "@/app/components/Toast";
+import BlockCourses from "./BlockCourses";
 
 type Exam = { label: string; startDate: string; endDate: string };
 type SyncReport = {
@@ -13,6 +14,7 @@ type SyncReport = {
   unmatched: { roomCode: string; rows: number }[];
   conflicts: { bookingId: string; title: string; startTime: string; courseCode: string; section: number }[];
   capacityFilled: string[];
+  blockCourses?: number;
 };
 interface Semester {
   id: string;
@@ -61,6 +63,7 @@ export default function SemestersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [form, setForm] = useState<Form | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
+  const [blockOpen, setBlockOpen] = useState<string | null>(null);
 
   const load = () =>
     fetch("/api/admin/semesters")
@@ -237,6 +240,9 @@ export default function SemestersPage() {
                     >
                       แก้ไข
                     </button>
+                    <button className="btn-secondary" aria-expanded={blockOpen === s.id} onClick={() => setBlockOpen(blockOpen === s.id ? null : s.id)}>
+                      Block course
+                    </button>
                     <button className="btn-secondary" onClick={() => remove(s)}>ลบ</button>
                   </div>
                 </div>
@@ -248,6 +254,7 @@ export default function SemestersPage() {
                   </p>
                   {r && (
                     <>
+                      {!!r.blockCourses && <p>คาบ Block course ที่จำกัดช่วงวันที่ {r.blockCourses} คาบ</p>}
                       {r.skipped > 0 && <p>ข้ามแถวที่ข้อมูลไม่ครบ {r.skipped} แถว</p>}
                       {r.capacityFilled.length > 0 && <p>เติมความจุจาก ENROLLSEAT: {r.capacityFilled.join(", ")}</p>}
                       {r.unmatched.length > 0 && (
@@ -270,6 +277,13 @@ export default function SemestersPage() {
                     </>
                   )}
                 </div>
+
+                {blockOpen === s.id && (
+                  <div className="border-t border-line pt-3">
+                    <h3 className="text-title-medium mb-2">Block course</h3>
+                    <BlockCourses semesterId={s.id} />
+                  </div>
+                )}
               </section>
             );
           })
